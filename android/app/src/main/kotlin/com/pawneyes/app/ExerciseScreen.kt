@@ -7,8 +7,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
@@ -23,6 +21,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.pawneyes.board.BoardLayout
 import com.pawneyes.board.MoveInputBoard
 import com.pawneyes.chess.Move
 import com.pawneyes.chess.Side
@@ -71,25 +70,26 @@ fun ExerciseScreen(
     val flipped = p.sideToMove == Side.BLACK
     val side = stringResource(if (p.sideToMove == Side.WHITE) R.string.side_white_short else R.string.side_black_short)
 
-    Column(
-        modifier.verticalScroll(rememberScrollState()).padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+    BoardLayout(
+        modifier,
+        aboveBoard = { Text(stringResource(R.string.exercise_title, side), style = MaterialTheme.typography.titleMedium) },
+        board = { m ->
+            when {
+                // Solución: posición de partida con la flecha de la mejor jugada.
+                exercise.showSolution && bestMove != null -> MoveInputBoard(
+                    p, onMove = {}, modifier = m, flipped = flipped, enabled = false,
+                    arrows = listOf(bestMove.from to bestMove.to),
+                )
+                played != null -> MoveInputBoard(
+                    p.play(played), onMove = {}, modifier = m, flipped = flipped, enabled = false,
+                    highlighted = setOf(played.from, played.to),
+                )
+                // Con pista, la casilla de la pieza que hay que mover queda resaltada.
+                else -> MoveInputBoard(p, onMove = onMove, modifier = m, flipped = flipped,
+                    highlighted = if (exercise.hint && bestMove != null) setOf(bestMove.from) else emptySet())
+            }
+        },
     ) {
-        Text(stringResource(R.string.exercise_title, side), style = MaterialTheme.typography.titleMedium)
-        when {
-            // Solución: posición de partida con la flecha de la mejor jugada.
-            exercise.showSolution && bestMove != null -> MoveInputBoard(
-                p, onMove = {}, modifier = Modifier.fillMaxWidth(), flipped = flipped, enabled = false,
-                arrows = listOf(bestMove.from to bestMove.to),
-            )
-            played != null -> MoveInputBoard(
-                p.play(played), onMove = {}, modifier = Modifier.fillMaxWidth(), flipped = flipped, enabled = false,
-                highlighted = setOf(played.from, played.to),
-            )
-            // Con pista, la casilla de la pieza que hay que mover queda resaltada.
-            else -> MoveInputBoard(p, onMove = onMove, modifier = Modifier.fillMaxWidth(), flipped = flipped,
-                highlighted = if (exercise.hint && bestMove != null) setOf(bestMove.from) else emptySet())
-        }
 
         Card(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {

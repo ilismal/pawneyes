@@ -1,6 +1,8 @@
 package com.pawneyes.app
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.AlertDialog
@@ -39,7 +41,7 @@ fun BookLineDialog(start: Position, onLoad: (List<Move>) -> Unit, onDismiss: () 
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.book_title)) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {  // en horizontal no siempre cabe
                 Text(stringResource(R.string.book_hint), style = MaterialTheme.typography.bodySmall)
                 OutlinedTextField(
                     value = text,

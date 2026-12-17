@@ -8,6 +8,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
@@ -17,11 +19,10 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
@@ -228,12 +229,7 @@ fun BoardEditor(
             onPick = { piece -> confirm(); state.set(sq, piece); editing = null },
             onDismiss = { editing = null })
     }
-    Column(
-        modifier.verticalScroll(rememberScrollState()).padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        header()
-        BoardWithEvalBar(evalBar, state.flipped) { boardModifier ->
+    BoardLayout(modifier, aboveBoard = header, board = { m -> BoardWithEvalBar(evalBar, state.flipped, m) { boardModifier ->
             ChessBoard(state.position, boardModifier, state.flipped, state.marked, arrows,
                 highlighted = setOfNotNull(state.selected), onSquareClick = onSquare,
                 onSquareLongClick = { sq ->
@@ -246,7 +242,7 @@ fun BoardEditor(
                     if (to != null && to != from) confirm()
                     state.move(from, to)
                 })
-        }
+        } }) {
         belowBoard()
         SideToMove(state)  // justo bajo el tablero: es lo primero que hay que decidir tras escanear
         PiecePalette(state)
@@ -282,7 +278,8 @@ private fun PiecePalette(state: BoardEditorState) {
             contentAlignment = Alignment.Center,
         ) { content() }
     }
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    // Con el panel ancho (#50) las casillas no crecen sin límite.
+    Column(Modifier.widthIn(max = 420.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         for (side in Side.entries) {
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 for (type in PALETTE) {
@@ -439,7 +436,7 @@ private fun AlternativesDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.alternatives_title, Square.name(square))) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(4.dp)) {  // en horizontal no siempre cabe
                 Text(stringResource(R.string.alternatives_hint), style = MaterialTheme.typography.bodySmall)
                 options.forEachIndexed { i, (piece, p) ->
                     Row(
@@ -504,7 +501,7 @@ private fun PieceChooserDialog(square: Int, current: Piece?, onPick: (Piece?) ->
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.alternatives_title, Square.name(square))) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {  // en horizontal no siempre cabe
                 for (side in Side.entries) {
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         for (type in PALETTE) Option(Piece(side, type), Modifier.weight(1f))

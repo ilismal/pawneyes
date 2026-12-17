@@ -2,15 +2,15 @@ package com.pawneyes.app
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
@@ -31,6 +31,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.pawneyes.board.BoardLayout
 import com.pawneyes.board.MoveInputBoard
 import com.pawneyes.chess.Game
 import com.pawneyes.chess.GameResult
@@ -52,7 +53,7 @@ fun PlaySetupDialog(position: Position, onPlay: (Side, Opponent, TimeControl?) -
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.game_setup_title)) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {  // en horizontal no siempre cabe
                 Text(stringResource(R.string.game_you_play), style = MaterialTheme.typography.titleSmall)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     FilterChip(side == Side.WHITE, { side = Side.WHITE }, { Text(stringResource(R.string.game_side_white)) })
@@ -176,18 +177,21 @@ fun GameScreen(
     val over = result != null || flagged != null
     val yourTurn = !over && !thinking && p.sideToMove == human
 
-    Column(
-        modifier.verticalScroll(rememberScrollState()).padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+    BoardLayout(
+        modifier,
+        aboveBoard = {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text(opponentName(opponent), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                clock?.let { ClockText(it[human.opponent], running = !over && p.sideToMove != human) }
+            }
+        },
+        board = { m ->
+            MoveInputBoard(
+                p, onMove = onMove, modifier = m, flipped = human == Side.BLACK,
+                enabled = yourTurn, highlighted = last?.let { setOf(it.from, it.to) } ?: emptySet(),
+            )
+        },
     ) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text(opponentName(opponent), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-            clock?.let { ClockText(it[human.opponent], running = !over && p.sideToMove != human) }
-        }
-        MoveInputBoard(
-            p, onMove = onMove, modifier = Modifier.fillMaxWidth(), flipped = human == Side.BLACK,
-            enabled = yourTurn, highlighted = last?.let { setOf(it.from, it.to) } ?: emptySet(),
-        )
         clock?.let { ClockText(it[human], running = !over && p.sideToMove == human, Modifier.align(Alignment.End)) }
         Card(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {

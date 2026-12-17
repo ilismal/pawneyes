@@ -2,13 +2,10 @@ package com.pawneyes.app
 
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.MaterialTheme
@@ -25,6 +22,7 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
+import com.pawneyes.board.BoardLayout
 import com.pawneyes.board.BoardWithEvalBar
 import com.pawneyes.board.ChessBoard
 import com.pawneyes.chess.Line
@@ -68,20 +66,21 @@ fun LineExplorer(
     val line = exploration.line
     val i = exploration.index
     val last = line.moves.getOrNull(i - 1)
-    Column(
-        modifier.verticalScroll(rememberScrollState()).padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+    BoardLayout(
+        modifier,
+        aboveBoard = { Text(stringResource(R.string.explore_title), style = MaterialTheme.typography.titleSmall) },
+        board = { m ->
+            BoardWithEvalBar(evalBar, flipped, m) { boardModifier ->
+                ChessBoard(
+                    exploration.position,
+                    boardModifier,
+                    flipped = flipped,
+                    arrows = arrows,
+                    highlighted = last?.let { setOf(it.from, it.to) } ?: emptySet(),
+                )
+            }
+        },
     ) {
-        Text(stringResource(R.string.explore_title), style = MaterialTheme.typography.titleSmall)
-        BoardWithEvalBar(evalBar, flipped) { boardModifier ->
-            ChessBoard(
-                exploration.position,
-                boardModifier,
-                flipped = flipped,
-                arrows = arrows,
-                highlighted = last?.let { setOf(it.from, it.to) } ?: emptySet(),
-            )
-        }
         Row(
             Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
