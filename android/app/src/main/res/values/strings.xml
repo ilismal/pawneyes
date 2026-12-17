@@ -164,6 +164,12 @@
     <string name="history_undo">Deshacer</string>
     <string name="history_card_title">Escaneo del historial</string>
     <string name="history_card_hint">Lo que cambies en el tablero se guarda en esta entrada mientras veas esta tarjeta.</string>
+    <!-- Etiqueta propuesta a partir del pie del diagrama (#37) -->
+    <string name="label_diagram">Diagrama %1$d</string>
+    <string name="label_book_diagram">%1$s, diagrama %2$d</string>
+    <string name="scan_label">Etiqueta: %1$s</string>
+    <string name="scan_label_proposed">Propuesta a partir del pie del diagrama y de la última etiqueta.</string>
+    <string name="scan_label_edit">Cambiar etiqueta</string>
     <string name="history_saved_hint">Se guarda en el historial con tus correcciones (menú ⋮).</string>
     <string name="settings_title">Ajustes</string>
     <string name="settings_theme">Colores del tablero</string>

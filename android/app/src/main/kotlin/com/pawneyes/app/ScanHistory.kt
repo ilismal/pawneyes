@@ -21,7 +21,7 @@ data class HistoryEntry(
     val id: String,
     val createdAt: Long,
     val fen: String,
-    /** Libro y página, o lo que el usuario quiera; vacía al escanear. */
+    /** Libro y página, o lo que el usuario quiera; al escanear, la propuesta a partir del pie (#37) o vacía. */
     val label: String = "",
     /** El tablero se miraba desde las negras (impreso así en el libro). */
     val flipped: Boolean = false,

@@ -14,6 +14,8 @@ data class TextContext(
     val flippedBy: String?,
     /** Turno según el texto; null si no lo dice. */
     val side: Side?,
+    /** Número del diagrama según su pie (#37); null si no lo dice. */
+    val number: Int? = null,
 )
 
 /** OCR del texto y las coordenadas que rodean al diagrama, con Tesseract (modelo rápido de español). */
@@ -87,9 +89,9 @@ class TextReader(dataPath: String) : AutoCloseable {
             else -> null
         }
         val bw = PageText.clean(page)
-        val side = TurnRules.sideToMove(lines(bw))
+        val lines = lines(bw)
         listOf(page, bw).forEach { it.release() }
-        return TextContext(flipped, by, side)
+        return TextContext(flipped, by, TurnRules.sideToMove(lines), DiagramNumber.find(lines))
     }
 
     override fun close() = api.recycle()

@@ -117,19 +117,7 @@ fun HistoryScreen(
     }
 
     renaming?.let { entry ->
-        var label by rememberSaveable(entry.id) { mutableStateOf(entry.label) }
-        AlertDialog(
-            onDismissRequest = { renamingId = null },
-            title = { Text(stringResource(R.string.history_label_title)) },
-            text = {
-                OutlinedTextField(value = label, onValueChange = { label = it }, singleLine = true,
-                    placeholder = { Text(stringResource(R.string.history_label_hint)) })
-            },
-            confirmButton = {
-                TextButton(onClick = { onRename(entry, label); renamingId = null }) { Text(stringResource(R.string.history_save)) }
-            },
-            dismissButton = { TextButton(onClick = { renamingId = null }) { Text(stringResource(R.string.game_cancel)) } },
-        )
+        LabelDialog(entry.id, entry.label, onSave = { onRename(entry, it); renamingId = null }, onDismiss = { renamingId = null })
     }
     if (clearing) {
         AlertDialog(
@@ -182,4 +170,20 @@ private fun HistoryRow(entry: HistoryEntry, file: File, onOpen: () -> Unit, onRe
             }
         }
     }
+}
+
+/** Escribir la etiqueta de una entrada: desde el historial o desde la tarjeta del escaneo (#37). */
+@Composable
+fun LabelDialog(id: String, initial: String, onSave: (String) -> Unit, onDismiss: () -> Unit) {
+    var label by rememberSaveable(id) { mutableStateOf(initial) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.history_label_title)) },
+        text = {
+            OutlinedTextField(value = label, onValueChange = { label = it }, singleLine = true,
+                placeholder = { Text(stringResource(R.string.history_label_hint)) })
+        },
+        confirmButton = { TextButton(onClick = { onSave(label) }) { Text(stringResource(R.string.history_save)) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.game_cancel)) } },
+    )
 }

@@ -152,6 +152,7 @@ private fun PawneyesApp(shared: MutableState<Uri?>) {
         var history by rememberSaveable { mutableStateOf(false) }
         var settingsOpen by rememberSaveable { mutableStateOf(false) }
         var bookLine by rememberSaveable { mutableStateOf(false) }
+        var labelling by rememberSaveable { mutableStateOf<String?>(null) }  // entrada cuya etiqueta se escribe
         val editor = rememberBoardEditorState()
         var exploration by rememberSaveable(stateSaver = Exploration.Saver) { mutableStateOf(null) }
         // El motor analiza lo que se ve: la posición del editor o la de la línea que se recorre.
@@ -413,7 +414,20 @@ private fun PawneyesApp(shared: MutableState<Uri?>) {
                 val alternatives = done?.let { d -> { sq: Int -> d.result.alternatives(sq, d.flipped) } }
                 BoardEditor(editor, Modifier.padding(padding), arrows = arrows, evalBar = evalBar, belowBoard = panel, shareButton = share,
                     alternativesFor = alternatives) {
-                    ScanPanel(vm.state, editor.marked.size, onDismiss = vm::dismiss,
+                    // La etiqueta del escaneo que se ve, por si se propuso a partir del pie (#37).
+                val entryId = when (val s = vm.state) {
+                    is ScanState.Done -> s.entryId
+                    is ScanState.FromHistory -> s.entry.id
+                    else -> null
+                }
+                val label = vm.labelOf(entryId)
+                labelling?.takeIf { it == entryId }?.let { id ->
+                    LabelDialog(id, label, onSave = { vm.rename(id, it); labelling = null }, onDismiss = { labelling = null })
+                }
+                ScanPanel(vm.state, editor.marked.size, onDismiss = vm::dismiss,
+                        label = label,
+                        proposed = label.isNotEmpty() && entryId != null && vm.proposedLabels[entryId] == label,
+                        onEditLabel = { labelling = entryId },
                         onSaveForTraining = { vm.saveForTraining(editor.position.toFen()) },
                         onSelectBoard = { i ->
                             scope.launch {
@@ -457,6 +471,9 @@ private fun ScanPanel(
     onSaveForTraining: () -> Unit,
     onSelectBoard: (Int) -> Unit,
     onToggleFlipped: () -> Unit,
+    label: String,
+    proposed: Boolean,
+    onEditLabel: () -> Unit,
 ) {
     when (state) {
         ScanState.Idle -> Unit
@@ -476,6 +493,7 @@ private fun ScanPanel(
                 )
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(stringResource(R.string.scan_title), style = MaterialTheme.typography.titleSmall)
+                    ScanLabel(label, proposed, onEditLabel)
                     if (state.boards.size > 1) {
                         Text(pluralStringResource(R.plurals.scan_boards, state.boards.size, state.boards.size, state.index + 1),
                             style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Bold)
@@ -546,7 +564,7 @@ private fun ScanPanel(
                 }
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(stringResource(R.string.history_card_title), style = MaterialTheme.typography.titleSmall)
-                    if (state.entry.label.isNotBlank()) Text(state.entry.label, style = MaterialTheme.typography.bodyMedium)
+                    ScanLabel(label, proposed = false, onEditLabel)
                     Text(java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.MEDIUM, java.text.DateFormat.SHORT,
                         java.util.Locale.forLanguageTag("es")).format(java.util.Date(state.entry.createdAt)),
                         style = MaterialTheme.typography.bodySmall)
@@ -557,6 +575,21 @@ private fun ScanPanel(
         }
         ScanState.NoBoard -> Message(stringResource(R.string.scan_no_board), onDismiss)
         is ScanState.Failed -> Message(stringResource(R.string.scan_failed, state.message), onDismiss)
+    }
+}
+
+/** La etiqueta del escaneo en su tarjeta, con el botón para escribirla o cambiarla. */
+@Composable
+private fun ScanLabel(label: String, proposed: Boolean, onEdit: () -> Unit) {
+    if (label.isNotBlank()) {
+        Text(stringResource(R.string.scan_label, label), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold)
+        if (proposed) {
+            Text(stringResource(R.string.scan_label_proposed), style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+    TextButton(onClick = onEdit) {
+        Text(stringResource(if (label.isBlank()) R.string.history_label else R.string.scan_label_edit))
     }
 }
 

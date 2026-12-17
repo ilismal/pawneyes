@@ -145,3 +145,26 @@ object Orientation {
         return white.average() - black.average() <= -PAWN_MARGIN
     }
 }
+
+/**
+ * El número del diagrama según su pie (#37): «Diagrama 49», «Diagrama núm. 49», «Diag. 49»,
+ * «Nº 49», «N.º 49», «Núm. 49». Se mira primero la línea más cercana, encima o debajo.
+ */
+object DiagramNumber {
+    private val PATTERNS = listOf(
+        Regex("""\b(?:diagrama|diag\.?|dia\.)\s*(?:(?:num|nro)\s*\.?\s*|n\s*\.?\s*[o°]\s*\.?\s*)?(\d{1,4})\b"""),
+        Regex("""\b(?:num|nro)\s*\.?\s*(\d{1,4})\b"""),
+        Regex("""\bn\s*\.?\s*[o°]\s*\.?\s*(\d{1,4})\b"""),
+    )
+
+    private fun norm(text: String): String =
+        Normalizer.normalize(text.lowercase(), Normalizer.Form.NFKD).replace(Regex("""\p{M}"""), "")
+
+    fun find(lines: List<TextLine>): Int? {
+        for (line in lines.filter { it.distance <= TurnRules.MAX_DISTANCE }.sortedBy { it.distance }) {
+            val t = norm(line.text)
+            for (rx in PATTERNS) rx.find(t)?.let { m -> m.groupValues[1].toInt().takeIf { it > 0 }?.let { return it } }
+        }
+        return null
+    }
+}

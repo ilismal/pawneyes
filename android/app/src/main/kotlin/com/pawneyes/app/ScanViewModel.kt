@@ -222,8 +222,37 @@ class ScanViewModel(app: Application) : AndroidViewModel(app) {
         val fen = result.position.copy(sideToMove = side).let { it.copy(castling = it.plausibleCastling()) }.toFen()
         val thumb = result.board.scale(THUMBNAIL_PX, THUMBNAIL_PX)
         val jpeg = java.io.ByteArrayOutputStream().also { thumb.compress(Bitmap.CompressFormat.JPEG, 85, it) }.toByteArray()
-        return history.add(fen, result.context?.flipped == true, jpeg).also { historyEntries = history.entries() }
+        val label = result.context?.number?.let(::proposeLabel).orEmpty()
+        return history.add(fen, result.context?.flipped == true, jpeg, label = label).also {
+            if (label.isNotEmpty()) {
+                proposedLabels = proposedLabels + (it.id to label)
+                lastLabel = label
+            }
+            historyEntries = history.entries()
+        }
     }
+
+    /**
+     * La última etiqueta escrita o propuesta en esta sesión; al abrir la app, la del escaneo
+     * etiquetado más reciente. De ella sale el libro de la siguiente propuesta (#37).
+     */
+    private var lastLabel: String? = null
+        get() = field ?: Labels.lastUsed(historyEntries)
+
+    /** Etiquetas propuestas a partir del pie, por entrada: la tarjeta dice de dónde salen. */
+    var proposedLabels: Map<String, String> by mutableStateOf(emptyMap())
+        private set
+
+    /** «Kubbel, diagrama 49» si la última etiqueta era de Kubbel; «Diagrama 49» si no hay libro. */
+    private fun proposeLabel(number: Int): String {
+        val app = getApplication<Application>()
+        val book = lastLabel?.let(Labels::book).orEmpty()
+        return if (book.isEmpty()) app.getString(R.string.label_diagram, number)
+        else app.getString(R.string.label_book_diagram, book, number)
+    }
+
+    /** La etiqueta de la entrada del escaneo que se está viendo. */
+    fun labelOf(id: String?): String = historyEntries.find { it.id == id }?.label.orEmpty()
 
     private val currentEntryId: String?
         get() = when (val s = state) {
@@ -259,6 +288,7 @@ class ScanViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun rename(id: String, label: String) = viewModelScope.launch {
+        if (label.isNotBlank()) lastLabel = label.trim()
         withContext(Dispatchers.IO) { history.update(id) { it.copy(label = label.trim()) } }
         historyEntries = withContext(Dispatchers.IO) { history.entries() }
         (state as? ScanState.FromHistory)?.takeIf { it.entry.id == id }?.let {
