@@ -26,6 +26,8 @@ data class HistoryEntry(
     /** El tablero se miraba desde las negras (impreso así en el libro). */
     val flipped: Boolean = false,
     val moves: List<String> = emptyList(),
+    /** El último intento de resolverlo como ejercicio (#45); se lee con [currentPractice]. */
+    val practice: Practice? = null,
 ) {
     val isGame: Boolean get() = moves.isNotEmpty()
 }
@@ -167,7 +169,8 @@ class ScanHistory(private val dir: File) {
 
     private fun parse(o: JSONObject) = HistoryEntry(o.getString("id"), o.getLong("createdAt"), o.getString("fen"),
         o.optString("label"), o.optBoolean("flipped"),
-        o.optJSONArray("moves")?.let { a -> (0 until a.length()).map { a.getString(it) } }.orEmpty())
+        o.optJSONArray("moves")?.let { a -> (0 until a.length()).map { a.getString(it) } }.orEmpty(),
+        Practice.parse(o.optJSONObject("practice")))
 
     private fun toJson(entries: List<HistoryEntry>): String {
         val a = JSONArray()
@@ -175,6 +178,7 @@ class ScanHistory(private val dir: File) {
             val o = JSONObject().put("id", e.id).put("createdAt", e.createdAt).put("fen", e.fen)
                 .put("label", e.label).put("flipped", e.flipped)
             if (e.isGame) o.put("moves", JSONArray(e.moves))
+            e.practice?.let { o.put("practice", it.toJson()) }
             a.put(o)
         }
         return a.toString()

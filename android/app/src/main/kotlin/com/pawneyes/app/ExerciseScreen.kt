@@ -29,6 +29,7 @@ import com.pawneyes.chess.lineToSan
 import com.pawneyes.chess.play
 import com.pawneyes.chess.toSan
 import com.pawneyes.engine.Grade
+import java.time.LocalDate
 import java.util.Locale
 
 private fun gradeText(grade: Grade): Int = when (grade) {
@@ -61,6 +62,13 @@ fun ExerciseScreen(
     onExploreSolution: () -> Unit,
     onExit: () -> Unit,
     modifier: Modifier = Modifier,
+    /** La etiqueta de su entrada del historial, en un repaso. */
+    label: String = "",
+    /** Lo apuntado en su entrada (#45), para decir cuándo toca repasarlo. */
+    practice: Practice? = null,
+    /** En un repaso, cuántos quedan después de este. */
+    remaining: Int = 0,
+    onNext: () -> Unit = {},
 ) {
     val p = exercise.position
     val played = exercise.played
@@ -72,7 +80,11 @@ fun ExerciseScreen(
 
     BoardLayout(
         modifier,
-        aboveBoard = { Text(stringResource(R.string.exercise_title, side), style = MaterialTheme.typography.titleMedium) },
+        aboveBoard = {
+            Text(stringResource(if (exercise.review) R.string.review_title else R.string.exercise_title, side),
+                style = MaterialTheme.typography.titleMedium)
+            if (exercise.review && label.isNotBlank()) Text(label, style = MaterialTheme.typography.bodyMedium)
+        },
         board = { m ->
             when {
                 // Solución: posición de partida con la flecha de la mejor jugada.
@@ -96,7 +108,9 @@ fun ExerciseScreen(
                 when {
                     error != null -> Text(stringResource(R.string.analysis_error, error), color = MaterialTheme.colorScheme.error)
                     played == null -> {
-                        Text(stringResource(R.string.exercise_prompt), style = MaterialTheme.typography.titleMedium)
+                        if (!exercise.showSolution) {
+                            Text(stringResource(R.string.exercise_prompt), style = MaterialTheme.typography.titleMedium)
+                        }
                         if (exercise.hint) Text(stringResource(R.string.exercise_hint_shown), style = MaterialTheme.typography.bodySmall)
                         if (best == null) Busy(stringResource(R.string.exercise_preparing))
                     }
@@ -119,10 +133,21 @@ fun ExerciseScreen(
                     Text(stringResource(R.string.exercise_solution), style = MaterialTheme.typography.titleSmall)
                     Text(p.lineToSan(best.pv.take(10), LocalPieceLetters.current), style = MaterialTheme.typography.bodyMedium)
                 }
+                if (exercise.round != Round() && practice != null) {
+                    Text(stringResource(R.string.practice_next, dayText(practice.due, LocalDate.now())),
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                if (exercise.review && exercise.round.over && remaining == 0) {
+                    Text(stringResource(R.string.review_done), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold)
+                }
             }
         }
 
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            // Se puede seguir en cuanto hay un resultado apuntado, aunque no se haya resuelto.
+            if (exercise.review && exercise.round != Round() && !exercise.checking && remaining > 0) {
+                Button(onClick = onNext) { Text(stringResource(R.string.review_next, remaining)) }
+            }
             if (played != null && exercise.verdict != null) OutlinedButton(onClick = onRetry) { Text(stringResource(R.string.exercise_retry)) }
             if (!exercise.showSolution) {
                 if (played == null && !exercise.hint) {

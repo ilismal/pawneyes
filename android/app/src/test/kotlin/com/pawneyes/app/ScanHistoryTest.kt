@@ -180,4 +180,31 @@ class ScanHistoryTest {
         val h = ScanHistory(dir)
         assertEquals(0, h.import(ByteArrayInputStream(zip("historial.json" to index))).added)
     }
+
+    @Test
+    fun practiceSurvivesCorrectionsLabelsAndExport() {
+        val h = ScanHistory(dir)
+        val a = h.add(start, false, jpeg, now = 1000)
+        val practice = Practice(positionKey(start), solved = false, attempts = 2, hint = true, streak = 0, due = 20_000)
+        h.update(a.id) { it.copy(practice = practice) }
+        h.update(a.id) { it.copy(label = "Kubbel") }
+        assertEquals(practice, ScanHistory(dir).entries().single().currentPractice)
+        // Con otra posición no vale, pero si se deshace el cambio se recupera.
+        h.update(a.id) { it.copy(fen = "8/8/8/8/8/8/8/K6k w - - 0 1") }
+        assertNull(h.entries().single().currentPractice)
+        h.update(a.id) { it.copy(fen = start) }
+
+        val other = ScanHistory(Files.createTempDirectory("otro").toFile())
+        other.import(ByteArrayInputStream(exported(h)))
+        assertEquals(practice, other.entries().single().currentPractice)
+    }
+
+    @Test
+    fun badPracticeDoesNotLoseTheEntry() {
+        val index = """[{"id":"s1","createdAt":1,"fen":"$start","label":"buena","practice":{"due":"nunca"}},
+            {"id":"s2","createdAt":2,"fen":"$start","practice":7}]""".toByteArray()
+        val h = ScanHistory(dir)
+        assertEquals(2, h.import(ByteArrayInputStream(zip("historial.json" to index))).added)
+        assertTrue(h.entries().all { it.practice == null })
+    }
 }

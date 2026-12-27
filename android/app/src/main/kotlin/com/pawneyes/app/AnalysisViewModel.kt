@@ -13,6 +13,7 @@ import com.pawneyes.chess.legalMoves
 import com.pawneyes.engine.Analysis
 import com.pawneyes.chess.Move
 import com.pawneyes.engine.EngineLine
+import com.pawneyes.engine.Grade
 import com.pawneyes.engine.StockfishEngine
 import com.pawneyes.engine.Verdict
 import com.pawneyes.engine.Verdicts
@@ -42,6 +43,12 @@ data class Exercise(
     val showSolution: Boolean = false,
     /** Se ha pedido pista (#20): se marca la pieza que se mueve en la mejor jugada. */
     val hint: Boolean = false,
+    /** Lo que cuenta para el repaso (#45). */
+    val round: Round = Round(),
+    /** Su entrada del historial, si viene de un escaneo. */
+    val entryId: String? = null,
+    /** Forma parte de un repaso: al terminar se pasa al siguiente. */
+    val review: Boolean = false,
 ) {
     val checking: Boolean get() = played != null && verdict == null
 }
@@ -71,6 +78,8 @@ class AnalysisViewModel(app: Application) : AndroidViewModel(app) {
     var exercise by mutableStateOf<Exercise?>(null)
         private set
     private var exerciseJob: Job? = null
+    private var checkJob: Job? = null
+    private var onRound: ((Round) -> Unit)? = null
     private var bestReady = CompletableDeferred<EngineLine>()
 
     val analysis: StateFlow<Analysis?> = engine
@@ -80,17 +89,14 @@ class AnalysisViewModel(app: Application) : AndroidViewModel(app) {
     /** Posiciones cuyo análisis ya se ha visto en esta sesión (#19): no tiene sentido resolverlas como ejercicio. */
     private var seen by mutableStateOf(emptySet<String>())
 
-    /** Clave de la posición sin los relojes: otra pieza, otro turno u otros enroques es otra posición. */
-    private fun key(p: Position) = p.toFen().split(' ').take(4).joinToString(" ")
-
-    fun analysisSeen(p: Position): Boolean = key(p) in seen
+    fun analysisSeen(p: Position): Boolean = p.key() in seen
 
     init {
         viewModelScope.launch {
             // Solo cuenta lo que se muestra: con el análisis encendido y fuera del ejercicio
             // (que usa el mismo motor para preparar la solución sin enseñarla).
             analysis.collect { a ->
-                if (a != null && a.lines.isNotEmpty() && enabled && exercise == null) seen = seen + key(a.position)
+                if (a != null && a.lines.isNotEmpty() && enabled && exercise == null) seen = seen + a.position.key()
             }
         }
         viewModelScope.launch {
@@ -143,10 +149,15 @@ class AnalysisViewModel(app: Application) : AndroidViewModel(app) {
 
     // --- Modo ejercicio ---------------------------------------------------------
 
-    /** Empieza un ejercicio: el motor busca en silencio la mejor jugada. */
-    fun startExercise(p: Position) {
+    /**
+     * Empieza un ejercicio: el motor busca en silencio la mejor jugada. `onRound` recibe cómo va
+     * tras cada jugada comprobada y al ver la solución, hasta que se resuelve o se abandona (#45).
+     */
+    fun startExercise(p: Position, entryId: String? = null, review: Boolean = false, onRound: ((Round) -> Unit)? = null) {
         exerciseJob?.cancel()
-        exercise = Exercise(p)
+        checkJob?.cancel()  // la jugada del ejercicio anterior, si aún se estaba comprobando
+        this.onRound = onRound
+        exercise = Exercise(p, entryId = entryId, review = review)
         error = null
         update()
         val ready = CompletableDeferred<EngineLine>().also { bestReady = it }
@@ -174,29 +185,44 @@ class AnalysisViewModel(app: Application) : AndroidViewModel(app) {
         val ex = exercise ?: return
         if (ex.played != null) return
         exercise = ex.copy(played = move)
-        viewModelScope.launch {
+        checkJob = viewModelScope.launch {
             try {
                 val best = bestReady.await()
                 val verdict = if (best.pv.firstOrNull() == move.uci) {
                     Verdicts.judge(best, null)
                 } else {
-                    // La jugada del usuario, evaluada a la misma profundidad que la mejor.
+                    // La jugada del usuario, evaluada a la misma profundidad que la mejor. Con tope: un
+                    // mate corto llega a la 40 al instante, y la otra jugada tardaría minutos.
+                    val enough = minOf(best.depth, EXERCISE_DEPTH)
                     val e = ensureEngine()
                     e.analyze(ex.position, only = listOf(move), lines = 1, depth = StockfishEngine.DEFAULT_DEPTH)
                     val a = e.analysis.filterNotNull().first {
                         it.position == ex.position && it.only == listOf(move) && it.lines.isNotEmpty() &&
-                            (it.done || it.depth >= best.depth)
+                            (it.done || it.depth >= enough)
                     }
                     e.stop()
                     Verdicts.judge(best, a.lines.first())
                 }
-                exercise = exercise?.takeIf { it.played == move }?.copy(verdict = verdict)
+                exercise?.takeIf { it.played == move }?.let { now ->
+                    val good = verdict.grade == Grade.BEST || verdict.grade == Grade.GOOD
+                    val round = now.round.played(good, now.hint)
+                    // Si la solución se pidió mientras se comprobaba, manda la jugada ya hecha.
+                    exercise = now.copy(verdict = verdict)
+                    advance(if (now.showSolution) round.solutionShown() else round)
+                }
             } catch (e: Exception) {
                 if (e is kotlinx.coroutines.CancellationException) throw e
                 Log.e("Pawneyes", "error al comprobar la jugada", e)
                 error = e.message ?: e.javaClass.simpleName
             }
         }
+    }
+
+    private fun advance(round: Round) {
+        val ex = exercise ?: return
+        if (round == ex.round) return
+        exercise = ex.copy(round = round)
+        onRound?.invoke(round)
     }
 
     fun retryExercise() {
@@ -209,11 +235,15 @@ class AnalysisViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun showSolution() {
-        exercise = exercise?.copy(showSolution = true)
+        val ex = exercise ?: return
+        exercise = ex.copy(showSolution = true)
+        if (!ex.checking) advance(ex.round.solutionShown())
     }
 
     fun exitExercise() {
         exerciseJob?.cancel()
+        checkJob?.cancel()
+        onRound = null
         exercise = null
         viewModelScope.launch { runCatching { engine.value?.stop() } }
         update()

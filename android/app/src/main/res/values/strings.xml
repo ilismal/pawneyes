@@ -209,6 +209,31 @@
     <string name="exercise_hint">Pista</string>
     <string name="exercise_hint_shown">Pista: la pieza resaltada es la que hay que mover.</string>
     <string name="exercise_with_hint">Con pista.</string>
+    <!-- Repaso de ejercicios (#45) -->
+    <string name="review_start">Repasar (%1$d)</string>
+    <string name="review_nothing">Nada que repasar hoy. Próximo repaso: %1$s.</string>
+    <string name="review_title">Repaso · juegan %1$s</string>
+    <string name="review_next">Siguiente (%1$d)</string>
+    <string name="review_done">No queda nada más que repasar hoy.</string>
+    <string name="practice_failed">Sin resolver</string>
+    <string name="practice_clean">Resuelto a la primera</string>
+    <string name="practice_hint">Resuelto con pista</string>
+    <plurals name="practice_attempts">
+        <item quantity="one">Resuelto en %1$d intento</item>
+        <item quantity="other">Resuelto en %1$d intentos</item>
+    </plurals>
+    <plurals name="practice_attempts_hint">
+        <item quantity="one">Resuelto en %1$d intento, con pista</item>
+        <item quantity="other">Resuelto en %1$d intentos, con pista</item>
+    </plurals>
+    <string name="practice_row">%1$s · repaso: %2$s</string>
+    <string name="practice_next">Próximo repaso: %1$s.</string>
+    <string name="practice_today">hoy</string>
+    <string name="practice_tomorrow">mañana</string>
+    <plurals name="practice_days">
+        <item quantity="one">en %1$d día</item>
+        <item quantity="other">en %1$d días</item>
+    </plurals>
     <string name="settings_analysis">Análisis</string>
     <string name="settings_analysis_lines">Líneas que se muestran</string>
     <string name="settings_analysis_depth">Profundidad máxima</string>

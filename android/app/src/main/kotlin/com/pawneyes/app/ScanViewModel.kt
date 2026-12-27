@@ -261,6 +261,26 @@ class ScanViewModel(app: Application) : AndroidViewModel(app) {
             else -> null
         }
 
+    /**
+     * La entrada a la que corresponde un ejercicio con `position` (#45): la de la tarjeta que se
+     * ve o, si se ha ocultado, el escaneo más reciente con esa misma posición.
+     */
+    fun entryFor(position: Position): String? = currentEntryId
+        ?: position.key().let { key -> historyEntries.firstOrNull { !it.isGame && positionKey(it.fen) == key }?.id }
+
+    /** Para apuntar en la entrada `id` cómo va el ejercicio que empieza ahora con `position`. */
+    fun practiceRecorder(id: String, position: Position): (Round) -> Unit {
+        val key = position.key()
+        val before = historyEntries.find { it.id == id }?.practice
+        return { round ->
+            viewModelScope.launch {
+                val practice = Practice.after(before, key, round, java.time.LocalDate.now())
+                withContext(Dispatchers.IO) { history.update(id) { it.copy(practice = practice) } }
+                historyEntries = withContext(Dispatchers.IO) { history.entries() }
+            }
+        }
+    }
+
     private var pendingSave: kotlinx.coroutines.Job? = null
     private var pendingId: String? = null
 

@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -47,6 +48,7 @@ import com.pawneyes.chess.Position
 import com.pawneyes.chess.Side
 import java.io.File
 import java.text.DateFormat
+import java.time.LocalDate
 import java.util.Date
 import java.util.Locale
 import kotlinx.coroutines.Dispatchers
@@ -68,6 +70,8 @@ fun HistoryScreen(
     onClear: () -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
+    /** Empieza a repasar los ejercicios por esta entrada (#45); null si ahora no se puede. */
+    onReview: ((HistoryEntry) -> Unit)? = null,
 ) {
     var query by rememberSaveable { mutableStateOf("") }
     // Por id, para que los diálogos sigan abiertos al girar el móvil (#35).
@@ -100,6 +104,15 @@ fun HistoryScreen(
             if (entries.isEmpty()) {
                 Text(stringResource(R.string.history_empty), style = MaterialTheme.typography.bodyMedium)
                 return@Column
+            }
+            val today = LocalDate.now()
+            val due = Reviews.due(entries, today)
+            if (due.isNotEmpty()) {
+                Button(onClick = { onReview?.invoke(due.first()) }, enabled = onReview != null) {
+                    Text(stringResource(R.string.review_start, due.size))
+                }
+            } else Reviews.nextDay(entries)?.let {
+                Text(stringResource(R.string.review_nothing, dayText(it, today)), style = MaterialTheme.typography.bodyMedium)
             }
             OutlinedTextField(
                 value = query, onValueChange = { query = it }, singleLine = true,
@@ -160,6 +173,10 @@ private fun HistoryRow(entry: HistoryEntry, file: File, onOpen: () -> Unit, onRe
                         pluralStringResource(R.plurals.history_pieces, pieces, pieces)),
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
+                entry.currentPractice?.let {
+                    Text(stringResource(R.string.practice_row, resultText(it), dayText(it.due, LocalDate.now())),
+                        style = MaterialTheme.typography.bodySmall)
+                }
             }
             Box {
                 IconButton(onClick = { menu = true }) { Text("⋮", style = MaterialTheme.typography.titleLarge) }
@@ -169,6 +186,26 @@ private fun HistoryRow(entry: HistoryEntry, file: File, onOpen: () -> Unit, onRe
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun resultText(p: Practice): String = when {
+    !p.solved -> stringResource(R.string.practice_failed)
+    p.attempts > 1 -> pluralStringResource(if (p.hint) R.plurals.practice_attempts_hint else R.plurals.practice_attempts,
+        p.attempts, p.attempts)
+    p.hint -> stringResource(R.string.practice_hint)
+    else -> stringResource(R.string.practice_clean)
+}
+
+/** «hoy», «mañana» o «en 7 días», para el día en que toca un repaso (#45). */
+@Composable
+fun dayText(day: Long, today: LocalDate): String {
+    val days = (day - today.toEpochDay()).toInt()
+    return when {
+        days <= 0 -> stringResource(R.string.practice_today)
+        days == 1 -> stringResource(R.string.practice_tomorrow)
+        else -> pluralStringResource(R.plurals.practice_days, days, days)
     }
 }
 

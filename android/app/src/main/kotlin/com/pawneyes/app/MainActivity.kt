@@ -247,14 +247,19 @@ private fun PawneyesApp(shared: MutableState<Uri?>) {
             val share = analysis?.takeIf { it.position == shown }?.lines?.firstOrNull()?.whiteShare(shown.sideToMove)
             var lastShare by remember { mutableStateOf(0.5f) }
             LaunchedEffect(share) { share?.let { lastShare = it } }
-            val evalBar = (share ?: lastShare).takeIf { analysisVm.enabled }
+            // Al recorrer la solución en un repaso el ejercicio sigue abierto y el análisis, en pausa (#45).
+            val evalBar = (share ?: lastShare).takeIf { analysisVm.enabled && analysisVm.exercise == null }
             val panel: @Composable () -> Unit = {
-                if (analysisVm.available) {
+                if (analysisVm.available && analysisVm.exercise == null) {
                     AnalysisPanel(
                         analysisVm.enabled, analysisVm::toggle, shown, analysis, analysisVm.error,
                         onLineClick = { line -> exploration = Exploration(Line(shown, line.pv), 1) },
                         // El ejercicio se lanza desde el editor, no desde el explorador.
-                        onExercise = if (exploration == null) ({ analysisVm.startExercise(editor.position) }) else null,
+                        onExercise = if (exploration == null) ({
+                            val p = editor.position
+                            val id = vm.entryFor(p)
+                            analysisVm.startExercise(p, id, onRound = id?.let { vm.practiceRecorder(it, p) })
+                        }) else null,
                         onPlay = if (exploration == null) ({ playSetup = true }) else null,
                         onBookLine = if (exploration == null) ({ bookLine = true }) else null,
                         exerciseSeen = analysisVm.analysisSeen(shown),
@@ -266,6 +271,19 @@ private fun PawneyesApp(shared: MutableState<Uri?>) {
             val ex = analysisVm.exercise
             val game = gameVm.game
             val scope = rememberCoroutineScope()
+            // Repaso (#45): la entrada se abre en el editor, como desde el historial, y se resuelve encima.
+            val review = { entry: HistoryEntry ->
+                scope.launch {
+                    val start = com.pawneyes.chess.Position.fromFen(entry.fen)
+                    vm.open(entry)
+                    editor.load(start)
+                    editor.flipped = entry.flipped
+                    exploration = null
+                    analysisVm.startExercise(start, entry.id, review = true, onRound = vm.practiceRecorder(entry.id, start))
+                    history = false
+                }
+                Unit
+            }
             if (settingsOpen) {
                 BackHandler { settingsOpen = false }
                 SettingsScreen(
@@ -306,6 +324,8 @@ private fun PawneyesApp(shared: MutableState<Uri?>) {
                     onUndoDelete = vm::restore,
                     onClear = { vm.clearHistory() },
                     onBack = { history = false },
+                    // Una partida en curso usa el motor y no se deja sin preguntar.
+                    onReview = review.takeIf { analysisVm.available && game == null },
                     modifier = Modifier.padding(padding),
                 )
                 return@Scaffold
@@ -359,6 +379,9 @@ private fun PawneyesApp(shared: MutableState<Uri?>) {
                 )
             } else if (ex != null && explore == null) {
                 BackHandler { analysisVm.exitExercise() }
+                val entry = vm.historyEntries.find { it.id == ex.entryId }
+                val pending = if (ex.review) Reviews.due(vm.historyEntries, java.time.LocalDate.now()).filter { it.id != ex.entryId }
+                    else emptyList()
                 ExerciseScreen(
                     ex,
                     analysisVm.error,
@@ -368,10 +391,15 @@ private fun PawneyesApp(shared: MutableState<Uri?>) {
                     onHint = analysisVm::showHint,
                     onExploreSolution = {
                         ex.best?.let { exploration = Exploration(Line(ex.position, it.pv), 1) }
-                        analysisVm.exitExercise()
+                        // En un repaso se vuelve al ejercicio, para pasar al siguiente.
+                        if (!ex.review) analysisVm.exitExercise()
                     },
                     onExit = analysisVm::exitExercise,
                     modifier = Modifier.padding(padding),
+                    label = entry?.label.orEmpty(),
+                    practice = entry?.currentPractice,
+                    remaining = pending.size,
+                    onNext = { pending.firstOrNull()?.let(review) },
                 )
             } else if (explore != null) {
                 BackHandler { exploration = null }
@@ -382,6 +410,7 @@ private fun PawneyesApp(shared: MutableState<Uri?>) {
                     evalBar = evalBar,
                     onStep = { exploration = explore.at(it) },
                     onEdit = {
+                        if (ex != null) analysisVm.exitExercise()
                         editor.load(explore.position)
                         exploration = null
                     },
