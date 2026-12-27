@@ -162,6 +162,9 @@
     <string name="history_delete">Borrar</string>
     <string name="history_deleted">Borrado del historial</string>
     <string name="history_undo">Deshacer</string>
+    <string name="history_leave_game">Para abrir otra posición hay que dejar la partida. ¿La dejas?</string>
+    <string name="history_leave_exercise">Para abrir otra posición hay que dejar el ejercicio. ¿Lo dejas?</string>
+    <string name="history_leave_yes">Dejar y abrir</string>
     <string name="history_card_title">Escaneo del historial</string>
     <string name="history_card_hint">Lo que cambies en el tablero se guarda en esta entrada mientras veas esta tarjeta.</string>
     <!-- Etiqueta propuesta a partir del pie del diagrama (#37) -->

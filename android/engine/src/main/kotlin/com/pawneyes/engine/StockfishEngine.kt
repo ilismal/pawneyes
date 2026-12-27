@@ -5,8 +5,10 @@ import android.util.Log
 import com.pawneyes.chess.Move
 import com.pawneyes.chess.Position
 import java.io.File
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.channels.Channel
@@ -201,8 +203,17 @@ class StockfishEngine private constructor(
             playMode = true
             send("position fen ${position.toFen()}")
             send("go movetime $movetimeMs")
-            val reply = withTimeoutOrNull(movetimeMs + 10_000) { bestmoves.receive() }
-                ?: error("Stockfish no ha respondido con una jugada")
+            val reply = try {
+                withTimeoutOrNull(movetimeMs + 10_000) { bestmoves.receive() }
+            } catch (e: CancellationException) {
+                // Se deja la partida o se deshace mientras piensa: la búsqueda se para aquí, sin soltar
+                // el motor. Si no, lo que falta por llegar se tomaría por el de la siguiente posición.
+                withContext(NonCancellable) {
+                    send("stop")
+                    withTimeoutOrNull(3_000) { bestmoves.receive() }
+                }
+                throw e
+            } ?: error("Stockfish no ha respondido con una jugada")
             Move.fromUci(reply)
         }
     }

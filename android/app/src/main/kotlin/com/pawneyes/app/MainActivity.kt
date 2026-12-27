@@ -174,7 +174,11 @@ private fun PawneyesApp(shared: MutableState<Uri?>) {
         // partida o un ejercicio no se dejan sin preguntar.
         var leaving by rememberSaveable { mutableStateOf<ScanSource?>(null) }
         var sharedUri by rememberSaveable { mutableStateOf<Uri?>(null) }
+        // Lo mismo al abrir una entrada del historial o empezar un repaso: aquí, la entrada elegida.
+        var leavingFor by rememberSaveable { mutableStateOf<String?>(null) }
+        var leavingToReview by rememberSaveable { mutableStateOf(false) }
         val startScan = { source: ScanSource ->
+            leavingFor = null
             if (gameVm.game != null) gameVm.exit()
             if (analysisVm.exercise != null) analysisVm.exitExercise()
             history = false
@@ -284,6 +288,41 @@ private fun PawneyesApp(shared: MutableState<Uri?>) {
                 }
                 Unit
             }
+            val open = { entry: HistoryEntry ->
+                scope.launch {
+                    val start = com.pawneyes.chess.Position.fromFen(entry.fen)
+                    if (entry.isGame) {
+                        // Una partida guardada (#47) se recorre jugada a jugada desde el final.
+                        // No es un escaneo: el editor no guarda cambios en ella.
+                        vm.dismiss()
+                        editor.load(start)
+                        editor.flipped = entry.flipped
+                        val line = Line(start, entry.moves)
+                        exploration = Exploration(line, line.size)
+                    } else {
+                        vm.open(entry)
+                        editor.load(start)
+                        editor.flipped = entry.flipped
+                        exploration = null
+                    }
+                    history = false
+                }
+                Unit
+            }
+            val leaveAndGo = { entry: HistoryEntry, toReview: Boolean ->
+                if (gameVm.game != null) gameVm.exit()
+                if (toReview) review(entry)  // sustituye al ejercicio que hubiera
+                else {
+                    if (analysisVm.exercise != null) analysisVm.exitExercise()
+                    open(entry)
+                }
+            }
+            val requestEntry = { entry: HistoryEntry, toReview: Boolean ->
+                if (gameVm.game != null || analysisVm.exercise != null) {
+                    leavingFor = entry.id
+                    leavingToReview = toReview
+                } else leaveAndGo(entry, toReview)
+            }
             if (settingsOpen) {
                 BackHandler { settingsOpen = false }
                 SettingsScreen(
@@ -299,35 +338,32 @@ private fun PawneyesApp(shared: MutableState<Uri?>) {
                 HistoryScreen(
                     vm.historyEntries,
                     thumbnail = vm::thumbnailFile,
-                    onOpen = { entry ->
-                        scope.launch {
-                            val start = com.pawneyes.chess.Position.fromFen(entry.fen)
-                            if (entry.isGame) {
-                                // Una partida guardada (#47) se recorre jugada a jugada desde el final.
-                                // No es un escaneo: el editor no guarda cambios en ella.
-                                vm.dismiss()
-                                editor.load(start)
-                                editor.flipped = entry.flipped
-                                val line = Line(start, entry.moves)
-                                exploration = Exploration(line, line.size)
-                            } else {
-                                vm.open(entry)
-                                editor.load(start)
-                                editor.flipped = entry.flipped
-                                exploration = null
-                            }
-                            history = false
-                        }
-                    },
+                    onOpen = { requestEntry(it, false) },
                     onRename = { entry, label -> vm.rename(entry.id, label) },
                     onDelete = { vm.delete(it.id) },
                     onUndoDelete = vm::restore,
                     onClear = { vm.clearHistory() },
                     onBack = { history = false },
-                    // Una partida en curso usa el motor y no se deja sin preguntar.
-                    onReview = review.takeIf { analysisVm.available && game == null },
+                    onReview = if (analysisVm.available) ({ requestEntry(it, true) }) else null,
                     modifier = Modifier.padding(padding),
                 )
+                val target = vm.historyEntries.find { it.id == leavingFor }
+                if (target != null && (game != null || ex != null)) {
+                    AlertDialog(
+                        onDismissRequest = { leavingFor = null },
+                        text = {
+                            Text(stringResource(if (game != null) R.string.history_leave_game else R.string.history_leave_exercise))
+                        },
+                        confirmButton = {
+                            TextButton(onClick = { leavingFor = null; leaveAndGo(target, leavingToReview) }) {
+                                Text(stringResource(R.string.history_leave_yes))
+                            }
+                        },
+                        dismissButton = {
+                            TextButton(onClick = { leavingFor = null }) { Text(stringResource(R.string.game_cancel)) }
+                        },
+                    )
+                }
                 return@Scaffold
             }
             if (bookLine) {
