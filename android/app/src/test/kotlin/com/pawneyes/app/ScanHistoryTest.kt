@@ -17,22 +17,26 @@ class ScanHistoryTest {
     private val dir = Files.createTempDirectory("historial").toFile()
     private val start = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
     private val jpeg = byteArrayOf(1, 2, 3)
+    private val huge = byteArrayOf(9, 9, 9)
+
+    /** Aquí no hay decodificador de Android: `huge` hace de miniatura con dimensiones enormes. */
+    private fun history(dir: File = this.dir) = ScanHistory(dir) { !it.contentEquals(huge) }
 
     @Test
     fun addUpdateAndPersist() {
-        val h = ScanHistory(dir)
+        val h = history()
         val a = h.add(start, flipped = false, thumbnail = jpeg, now = 1000)
         val b = h.add("8/8/8/8/8/8/8/K6k w - - 0 1", flipped = true, thumbnail = jpeg, now = 2000)
         // Lo más reciente primero, y sobrevive a reabrir.
-        assertEquals(listOf(b.id, a.id), ScanHistory(dir).entries().map { it.id })
+        assertEquals(listOf(b.id, a.id), history().entries().map { it.id })
         assertTrue(h.thumbnail(a.id).exists())
 
         h.update(a.id) { it.copy(fen = "8/8/8/8/8/8/8/k6K b - - 0 1", label = "Capablanca, pág. 37") }
-        val reread = ScanHistory(dir).entries().single { it.id == a.id }
+        val reread = history().entries().single { it.id == a.id }
         assertEquals("8/8/8/8/8/8/8/k6K b - - 0 1", reread.fen)
         assertEquals("Capablanca, pág. 37", reread.label)
         assertEquals(1000, reread.createdAt)
-        assertTrue(ScanHistory(dir).entries().single { it.id == b.id }.flipped)
+        assertTrue(history().entries().single { it.id == b.id }.flipped)
 
         assertNull(h.update("no-existe") { it })
         h.delete(b.id)
@@ -42,7 +46,7 @@ class ScanHistoryTest {
 
     @Test
     fun sameMillisecondGetsADifferentId() {
-        val h = ScanHistory(dir)
+        val h = history()
         val a = h.add(start, false, jpeg, now = 5)
         val b = h.add(start, false, jpeg, now = 5)
         assertTrue(a.id != b.id)
@@ -51,7 +55,7 @@ class ScanHistoryTest {
 
     @Test
     fun oldestAreDroppedWithTheirThumbnails() {
-        val h = ScanHistory(dir)
+        val h = history()
         val first = h.add(start, false, jpeg, now = 0)
         repeat(ScanHistory.MAX_ENTRIES) { h.add(start, false, jpeg, now = it + 1L) }
         assertEquals(ScanHistory.MAX_ENTRIES, h.entries().size)
@@ -80,12 +84,12 @@ class ScanHistoryTest {
 
     @Test
     fun exportAndImportIntoAnotherPhone() {
-        val old = ScanHistory(dir)
+        val old = history()
         val a = old.add(start, flipped = true, thumbnail = jpeg, now = 1000)
         old.update(a.id) { it.copy(label = "Capablanca, pág. 37") }
         old.add("8/8/8/8/8/8/8/K6k w - - 0 1", false, byteArrayOf(4, 5), now = 2000)
 
-        val new = ScanHistory(Files.createTempDirectory("otro").toFile())
+        val new = history(Files.createTempDirectory("otro").toFile())
         val r = new.import(ByteArrayInputStream(exported(old)))
         assertEquals(2, r.added)
         assertEquals(0, r.present)
@@ -95,7 +99,7 @@ class ScanHistoryTest {
 
     @Test
     fun importMergesWithoutDuplicates() {
-        val h = ScanHistory(dir)
+        val h = history()
         val a = h.add(start, false, jpeg, now = 1000)
         val zip = exported(h)
         h.update(a.id) { it.copy(label = "corregida aquí") }
@@ -116,7 +120,7 @@ class ScanHistoryTest {
             {"id":"s3","createdAt":3,"fen":"esto no es un FEN"},
             {"id":"s4","createdAt":-4,"fen":"$start"}
         ]""".toByteArray()
-        val h = ScanHistory(dir)
+        val h = history()
         val r = h.import(ByteArrayInputStream(zip(
             "historial.json" to index,
             "s1.jpg" to jpeg,
@@ -131,7 +135,7 @@ class ScanHistoryTest {
 
     @Test
     fun importRejectsOtherFiles() {
-        val h = ScanHistory(dir)
+        val h = history()
         assertThrows(ScanHistory.NotAHistory::class.java) { h.import(ByteArrayInputStream("hola".toByteArray())) }
         assertThrows(ScanHistory.NotAHistory::class.java) { h.import(ByteArrayInputStream(zip("otra.txt" to jpeg))) }
         assertThrows(ScanHistory.NotAHistory::class.java) {
@@ -141,8 +145,47 @@ class ScanHistoryTest {
     }
 
     @Test
+    fun importDropsHugeThumbnailsButKeepsTheirEntries() {
+        val index = """[{"id":"s1","createdAt":1,"fen":"$start"},{"id":"s2","createdAt":2,"fen":"$start"}]""".toByteArray()
+        val h = history()
+        assertEquals(2, h.import(ByteArrayInputStream(zip("historial.json" to index, "s1.jpg" to huge, "s2.jpg" to jpeg))).added)
+        assertEquals(listOf("s2", "s1"), h.entries().map { it.id })
+        assertFalse(h.thumbnail("s1").exists())
+        assertTrue(h.thumbnail("s2").readBytes().contentEquals(jpeg))
+    }
+
+    @Test
+    fun importLimitsTheTotalSize() {
+        val index = """[{"id":"s1","createdAt":1,"fen":"$start"}]""".toByteArray()
+        val mega = ByteArray(1024 * 1024)
+        val h = history()
+        // Muy comprimidos: unos KB de ZIP. Cuentan también los archivos que no son del historial.
+        val padding = Array(33) { "relleno$it.txt" to mega }
+        assertThrows(ScanHistory.NotAHistory::class.java) {
+            h.import(ByteArrayInputStream(zip("historial.json" to index, *padding)))
+        }
+        val thumbs = Array(70) { "s${it + 1}.jpg" to mega.copyOf(500 * 1024) }
+        assertThrows(ScanHistory.NotAHistory::class.java) {
+            h.import(ByteArrayInputStream(zip("historial.json" to index, *thumbs)))
+        }
+        assertTrue(h.entries().isEmpty())
+        assertEquals(emptyList<String>(), dir.list()!!.toList())
+    }
+
+    @Test
+    fun aFullHistoryFitsInTheLimits() {
+        val noise = ByteArray(50 * 1024).also { java.util.Random(1).nextBytes(it) }  // más de lo que pesa cualquiera real
+        val index = (1..ScanHistory.MAX_ENTRIES).joinToString(",", "[", "]") { """{"id":"s$it","createdAt":$it,"fen":"$start"}""" }
+        val thumbs = Array(ScanHistory.MAX_ENTRIES) { "s${it + 1}.jpg" to noise }
+        val h = history()
+        assertEquals(ScanHistory.MAX_ENTRIES,
+            h.import(ByteArrayInputStream(zip("historial.json" to index.toByteArray(), *thumbs))).added)
+        assertTrue(h.entries().all { h.thumbnail(it.id).length() == noise.size.toLong() })
+    }
+
+    @Test
     fun deleteCanBeUndone() {
-        val h = ScanHistory(dir)
+        val h = history()
         val a = h.add(start, true, jpeg, now = 1000)
         h.update(a.id) { it.copy(label = "Kubbel") }
         val b = h.add(start, false, jpeg, now = 2000)
@@ -161,14 +204,14 @@ class ScanHistoryTest {
 
     @Test
     fun gamesKeepTheirMovesThroughExportAndImport() {
-        val h = ScanHistory(dir)
+        val h = history()
         val g = h.add(start, flipped = true, thumbnail = jpeg, now = 1000, label = "Contra Maia 1500 · 0-1",
             moves = listOf("e2e4", "e7e5", "g1f3"))
         h.add(start, false, jpeg, now = 2000)
         assertTrue(h.entries().first { it.id == g.id }.isGame)
         assertFalse(h.entries().first { it.id != g.id }.isGame)
 
-        val other = ScanHistory(Files.createTempDirectory("otro").toFile())
+        val other = history(Files.createTempDirectory("otro").toFile())
         other.import(ByteArrayInputStream(exported(h)))
         assertEquals(h.entries(), other.entries())
         assertEquals(listOf("e2e4", "e7e5", "g1f3"), other.entries().first { it.id == g.id }.moves)
@@ -177,24 +220,24 @@ class ScanHistoryTest {
     @Test
     fun importSkipsGamesWithBadMoves() {
         val index = """[{"id":"s1","createdAt":1,"fen":"$start","moves":["e2e4","rm -rf"]}]""".toByteArray()
-        val h = ScanHistory(dir)
+        val h = history()
         assertEquals(0, h.import(ByteArrayInputStream(zip("historial.json" to index))).added)
     }
 
     @Test
     fun practiceSurvivesCorrectionsLabelsAndExport() {
-        val h = ScanHistory(dir)
+        val h = history()
         val a = h.add(start, false, jpeg, now = 1000)
         val practice = Practice(positionKey(start), solved = false, attempts = 2, hint = true, streak = 0, due = 20_000)
         h.update(a.id) { it.copy(practice = practice) }
         h.update(a.id) { it.copy(label = "Kubbel") }
-        assertEquals(practice, ScanHistory(dir).entries().single().currentPractice)
+        assertEquals(practice, history().entries().single().currentPractice)
         // Con otra posición no vale, pero si se deshace el cambio se recupera.
         h.update(a.id) { it.copy(fen = "8/8/8/8/8/8/8/K6k w - - 0 1") }
         assertNull(h.entries().single().currentPractice)
         h.update(a.id) { it.copy(fen = start) }
 
-        val other = ScanHistory(Files.createTempDirectory("otro").toFile())
+        val other = history(Files.createTempDirectory("otro").toFile())
         other.import(ByteArrayInputStream(exported(h)))
         assertEquals(practice, other.entries().single().currentPractice)
     }
@@ -203,7 +246,7 @@ class ScanHistoryTest {
     fun badPracticeDoesNotLoseTheEntry() {
         val index = """[{"id":"s1","createdAt":1,"fen":"$start","label":"buena","practice":{"due":"nunca"}},
             {"id":"s2","createdAt":2,"fen":"$start","practice":7}]""".toByteArray()
-        val h = ScanHistory(dir)
+        val h = history()
         assertEquals(2, h.import(ByteArrayInputStream(zip("historial.json" to index))).added)
         assertTrue(h.entries().all { it.practice == null })
     }

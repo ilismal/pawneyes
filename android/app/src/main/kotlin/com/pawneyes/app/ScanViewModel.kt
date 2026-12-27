@@ -236,7 +236,7 @@ class ScanViewModel(app: Application) : AndroidViewModel(app) {
     private fun addToHistory(result: ScanResult): HistoryEntry {
         val side = result.context?.side ?: com.pawneyes.chess.Side.WHITE
         val fen = result.position.copy(sideToMove = side).let { it.copy(castling = it.plausibleCastling()) }.toFen()
-        val thumb = result.board.scale(THUMBNAIL_PX, THUMBNAIL_PX)
+        val thumb = result.board.scale(Thumbnails.PX, Thumbnails.PX)
         val jpeg = java.io.ByteArrayOutputStream().also { thumb.compress(Bitmap.CompressFormat.JPEG, 85, it) }.toByteArray()
         val label = result.context?.number?.let(::proposeLabel).orEmpty()
         return history.add(fen, result.context?.flipped == true, jpeg, label = label).also {
@@ -316,9 +316,7 @@ class ScanViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Reabre una entrada: el editor la carga con lo que devuelve. */
     suspend fun open(entry: HistoryEntry): HistoryEntry {
-        val thumb = withContext(Dispatchers.IO) {
-            history.thumbnail(entry.id).takeIf { it.exists() }?.let { android.graphics.BitmapFactory.decodeFile(it.path) }
-        }
+        val thumb = withContext(Dispatchers.IO) { Thumbnails.load(history.thumbnail(entry.id)) }
         state = ScanState.FromHistory(entry, thumb)
         return entry
     }
@@ -369,7 +367,7 @@ class ScanViewModel(app: Application) : AndroidViewModel(app) {
             val final = com.pawneyes.chess.Game(start, moves).position
             val last = moves.lastOrNull()?.let { setOf(it.from, it.to) }.orEmpty()
             val board = com.pawneyes.board.BoardImage.render(getApplication(), final, flipped, highlighted = last,
-                style = style, size = THUMBNAIL_PX)
+                style = style, size = Thumbnails.PX)
             val jpeg = java.io.ByteArrayOutputStream().also { board.compress(Bitmap.CompressFormat.JPEG, 85, it) }.toByteArray()
             val uci = moves.map { it.uci }
             id?.let { old -> history.update(old) { it.copy(moves = uci) }?.also { history.thumbnail(it.id).writeBytes(jpeg) } }
@@ -410,7 +408,6 @@ class ScanViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     companion object {
-        const val THUMBNAIL_PX = 256
         const val SAVE_DELAY_MS = 800L
     }
 

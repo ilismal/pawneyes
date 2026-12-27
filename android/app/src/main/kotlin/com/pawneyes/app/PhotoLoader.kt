@@ -21,10 +21,10 @@ object PhotoLoader {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) loadWithImageDecoder(context, uri)
         else loadLegacy(context, uri)
 
-    /** Mayor submuestreo (potencia de 2) que deja el lado largo por encima de PHOTO_PX. */
-    private fun sampleSize(width: Int, height: Int): Int {
+    /** Mayor submuestreo (potencia de 2) que no deja el lado largo por debajo de `target`. */
+    fun sampleSize(width: Int, height: Int, target: Int = VisionSpec.PHOTO_PX): Int {
         var sample = 1
-        while (max(width, height) / (sample * 2) >= VisionSpec.PHOTO_PX) sample *= 2
+        while (max(width, height) / (sample * 2) >= target) sample *= 2
         return sample
     }
 

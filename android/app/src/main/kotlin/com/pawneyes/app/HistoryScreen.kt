@@ -1,6 +1,5 @@
 package com.pawneyes.app
 
-import android.graphics.BitmapFactory
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -147,7 +146,7 @@ fun HistoryScreen(
 @Composable
 private fun HistoryRow(entry: HistoryEntry, file: File, onOpen: () -> Unit, onRename: () -> Unit, onDelete: () -> Unit) {
     val image by produceState<ImageBitmap?>(null, entry) {  // la de una partida cambia al guardarla otra vez
-        value = withContext(Dispatchers.IO) { if (file.exists()) BitmapFactory.decodeFile(file.path)?.asImageBitmap() else null }
+        value = withContext(Dispatchers.IO) { Thumbnails.load(file)?.asImageBitmap() }
     }
     val position = remember(entry.fen) { runCatching { Position.fromFen(entry.fen) }.getOrNull() }
     var menu by remember { mutableStateOf(false) }

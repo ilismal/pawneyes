@@ -37,7 +37,11 @@ data class HistoryEntry(
  * `dir`. Sin base de datos: para unos cientos de entradas, ficheros de sobra.
  * Las más antiguas se borran al pasar de [MAX_ENTRIES].
  */
-class ScanHistory(private val dir: File) {
+class ScanHistory(
+    private val dir: File,
+    /** Si una miniatura importada se puede abrir sin peligro; los tests, sin Android, ponen la suya. */
+    private val isValidThumbnail: (ByteArray) -> Boolean = Thumbnails::isValid,
+) {
     private val index = File(dir, "historial.json")
 
     init {
@@ -131,20 +135,22 @@ class ScanHistory(private val dir: File) {
     /**
      * Fusiona un ZIP de [export] con lo que ya hay: las entradas que ya están (mismo id) se
      * quedan como están. El ZIP viene de fuera: solo se lee el índice y las miniaturas de sus
-     * entradas válidas, con tamaño limitado, y sus nombres nunca se usan como rutas.
+     * entradas válidas, con tamaño limitado, y sus nombres nunca se usan como rutas. Una
+     * miniatura que no vale se descarta y su entrada se queda sin ella (#56).
      */
     @Synchronized
     fun import(input: InputStream): Imported {
         var json: String? = null
         val thumbs = HashMap<String, ByteArray>()
-        ZipInputStream(input).use { zip ->
+        LimitedZip(input).use { zip ->
             while (true) {
                 val entry = zip.nextEntry ?: break
                 val name = entry.name
                 when {
                     name == index.name -> json = String(zip.readLimited(MAX_INDEX_BYTES))
                     name.endsWith(".jpg") && ID.matches(name.removeSuffix(".jpg")) && thumbs.size < MAX_ENTRIES ->
-                        thumbs[name.removeSuffix(".jpg")] = zip.readLimited(MAX_THUMBNAIL_BYTES)
+                        zip.readLimited(MAX_THUMBNAIL_BYTES).takeIf(isValidThumbnail)
+                            ?.let { thumbs[name.removeSuffix(".jpg")] = it }
                 }
             }
         }
@@ -191,6 +197,18 @@ class ScanHistory(private val dir: File) {
         check(tmp.renameTo(index)) { "no se pudo guardar el historial" }
     }
 
+    /** Limita lo que se descomprime en total, también lo que se salta: [getNextEntry] lo lee con [read]. */
+    private class LimitedZip(input: InputStream) : ZipInputStream(input) {
+        private var left = MAX_IMPORT_BYTES
+
+        override fun read(b: ByteArray, off: Int, len: Int): Int {
+            val n = super.read(b, off, len)
+            if (n > 0) left -= n
+            if (left < 0) throw NotAHistory()
+            return n
+        }
+    }
+
     private fun InputStream.readLimited(max: Int): ByteArray {
         val out = ByteArrayOutputStream()
         val buf = ByteArray(8192)
@@ -206,6 +224,8 @@ class ScanHistory(private val dir: File) {
         const val MAX_ENTRIES = 500
         private const val MAX_INDEX_BYTES = 2 * 1024 * 1024
         private const val MAX_THUMBNAIL_BYTES = 512 * 1024
+        /** Un historial lleno, con miniaturas de 50 KB (lo que ocuparía una de puro ruido), no llega a 28 MB. */
+        private const val MAX_IMPORT_BYTES = 32 * 1024 * 1024
         private const val MAX_LABEL = 200
         private const val MAX_MOVES = 2000
         private val UCI = Regex("""[a-h][1-8][a-h][1-8][qrbn]?""")
