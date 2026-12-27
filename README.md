@@ -77,6 +77,10 @@
   Stockfish y te dice si es correcta, una imprecisión o un error (y cuánto pierdes). Si te
   atascas, una pista marca la pieza que hay que mover. Si ya has visto el análisis de esa
   posición, no se ofrece.
+- **Repaso**: los ejercicios que resuelves desde un escaneo quedan apuntados en el historial (si
+  salió, en cuántos intentos y si hubo pista) y «Repasar» te los vuelve a poner: primero los que
+  fallaste. Los que salen a la primera tardan cada vez más en volver (3, 7, 16, 35 y 90 días);
+  los demás, al día siguiente.
 - **Jugar desde cualquier posición** contra Stockfish (de 1350 de Elo a plena fuerza) o contra
   [Maia](https://maiachess.com) (1100–1900), una red entrenada con partidas de Lichess para jugar
   como una persona de ese nivel, errores incluidos. Con reloj opcional (5+3, 10+5 o 15+10), con
