@@ -220,8 +220,11 @@ private fun PawneyesApp(shared: MutableState<Uri?>) {
             BackHandler { camera = false }
             BoardCamera(
                 onCaptured = { photo ->
-                    camera = false
-                    vm.scan(photo) { editor.showScan(it) }
+                    // Si mientras se hacía la foto ha llegado otra compartida, la cámara ya se ha dejado (#55).
+                    if (camera) {
+                        camera = false
+                        vm.scan(photo) { editor.showScan(it) }
+                    }
                 },
                 onClose = { camera = false },
             )

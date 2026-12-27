@@ -4,6 +4,7 @@ import android.content.Context
 import android.graphics.Bitmap
 import com.pawneyes.chess.Piece
 import com.pawneyes.chess.Position
+import java.util.concurrent.CancellationException
 import kotlin.math.hypot
 import kotlin.math.max
 import org.opencv.android.OpenCVLoader
@@ -38,8 +39,17 @@ class ScanResult(
 /**
  * Pipeline completo, igual que en ml/: foto -> detector -> tablero 512² ->
  * casillas en las 4 rotaciones -> modelo -> rotación + reglas.
+ *
+ * Se puede llamar desde varios hilos: detectar no comparte nada, y las lecturas van de una en una.
  */
 class Scanner(private val classifier: SquareClassifier, private val text: TextReader? = null) : AutoCloseable {
+
+    /**
+     * El modelo y Tesseract no admiten dos hilos: usados a la vez dan lecturas erróneas o cierran
+     * el proceso (#55). También los protege de cerrarse a mitad de una lectura.
+     */
+    private val lock = Any()
+    private var closed = false
 
     /** `null` si no se encuentra ningún tablero en la foto. */
     fun scan(photo: Bitmap): ScanResult? {
@@ -79,7 +89,10 @@ class Scanner(private val classifier: SquareClassifier, private val text: TextRe
         readingOrder(BoardDetector.detectAll(work)).also { work.release() }
     }
 
-    /** Lee un tablero detectado con [detectAll] en la misma foto. */
+    /**
+     * Lee un tablero detectado con [detectAll] en la misma foto. Espera si hay otra lectura en
+     * marcha; si el escáner ya se ha cerrado, lanza [CancellationException].
+     */
     fun read(photo: Bitmap, detection: BoardDetector.Detection): ScanResult = withMat(photo) { rgba ->
         val work = resizeToWorkSize(rgba)
         read(rgba, work, detection).also { work.release() }
@@ -105,7 +118,12 @@ class Scanner(private val classifier: SquareClassifier, private val text: TextRe
         }
     }
 
-    private fun read(rgba: Mat, photo: Mat, detection: BoardDetector.Detection): ScanResult {
+    private fun read(rgba: Mat, photo: Mat, detection: BoardDetector.Detection): ScanResult = synchronized(lock) {
+        if (closed) throw CancellationException("el escáner está cerrado")
+        readLocked(rgba, photo, detection)
+    }
+
+    private fun readLocked(rgba: Mat, photo: Mat, detection: BoardDetector.Detection): ScanResult {
         val color = BoardDetector.warp(photo, detection.quad)
         val board = Mat()
         Imgproc.cvtColor(color, board, Imgproc.COLOR_RGBA2GRAY)
@@ -131,9 +149,14 @@ class Scanner(private val classifier: SquareClassifier, private val text: TextRe
         return ScanResult(reading.position(), reading.doubtful, bitmap, reading, detection, context)
     }
 
+    /** Espera a que termine la lectura en marcha, si la hay. */
     override fun close() {
-        classifier.close()
-        text?.close()
+        synchronized(lock) {
+            if (closed) return
+            closed = true
+            classifier.close()
+            text?.close()
+        }
     }
 
     companion object {

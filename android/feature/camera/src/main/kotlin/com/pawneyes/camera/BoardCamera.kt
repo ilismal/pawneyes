@@ -61,6 +61,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicBoolean
 import org.opencv.android.OpenCVLoader
 
 private val Searching = Color(0xFFFFC107)
@@ -119,6 +120,7 @@ private fun CameraContent(onCaptured: (Bitmap) -> Unit, onClose: () -> Unit) {
     var hasTorch by remember { mutableStateOf(false) }
     val tracker = remember { StabilityTracker() }
     val executor = remember { Executors.newSingleThreadExecutor() }
+    val closed = remember { AtomicBoolean(false) }
 
     val controller = remember {
         check(OpenCVLoader.initLocal()) { "no se pudo cargar OpenCV" }
@@ -139,7 +141,8 @@ private fun CameraContent(onCaptured: (Bitmap) -> Unit, onClose: () -> Unit) {
         controller.takePicture(executor, object : ImageCapture.OnImageCapturedCallback() {
             override fun onCaptureSuccess(image: ImageProxy) {
                 val bitmap = image.use { it.toUprightBitmap() }
-                ContextCompat.getMainExecutor(context).execute { onCaptured(bitmap) }
+                // Si se ha cerrado la cámara mientras se hacía la foto, ya no se quiere (#55).
+                ContextCompat.getMainExecutor(context).execute { if (!closed.get()) onCaptured(bitmap) }
             }
 
             override fun onError(exception: ImageCaptureException) {
@@ -177,6 +180,7 @@ private fun CameraContent(onCaptured: (Bitmap) -> Unit, onClose: () -> Unit) {
         }
         controller.torchState.observe(lifecycleOwner) { torch = it == TorchState.ON }
         onDispose {
+            closed.set(true)
             controller.zoomState.removeObservers(lifecycleOwner)
             controller.torchState.removeObservers(lifecycleOwner)
             controller.clearImageAnalysisAnalyzer()

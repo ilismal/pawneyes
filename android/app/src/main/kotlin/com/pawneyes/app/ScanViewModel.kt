@@ -14,7 +14,11 @@ import androidx.lifecycle.viewModelScope
 import com.pawneyes.chess.Position
 import com.pawneyes.vision.ScanResult
 import com.pawneyes.vision.Scanner
+import kotlin.concurrent.thread
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -90,9 +94,13 @@ class ScanViewModel(app: Application) : AndroidViewModel(app) {
     /** Foto recién hecha con la cámara (ya derecha). */
     fun scan(photo: Bitmap, onResult: (ScanResult) -> Unit) = run(onResult) { photo }
 
+    private var scanJob: Job? = null
+
+    /** Solo cuenta el último escaneo: empezar otro cancela el que esté en marcha (#55). */
     private fun run(onResult: (ScanResult) -> Unit, photo: () -> Bitmap) {
+        scanJob?.cancel()
         state = ScanState.Scanning
-        viewModelScope.launch {
+        scanJob = viewModelScope.launch {
             state = try {
                 val start = SystemClock.elapsedRealtime()
                 var kept: Bitmap? = null
@@ -101,7 +109,9 @@ class ScanViewModel(app: Application) : AndroidViewModel(app) {
                     val bitmap = photo()
                     kept = reduced(bitmap)
                     // Se detectan todos, pero solo se lee el primero; los demás, al elegirlos (#23).
+                    ensureActive()  // el código nativo no se interrumpe: se mira entre un paso y otro
                     val found = scanner.detectAll(bitmap)
+                    ensureActive()
                     if (found.size > 1) source = bitmap
                     found.mapIndexed { i, d ->
                         if (i == 0) scanner.read(bitmap, d).let { r -> ScannedBoard(r, d, r.board) }
@@ -118,12 +128,18 @@ class ScanViewModel(app: Application) : AndroidViewModel(app) {
                     val withEntry = listOf(boards[0].copy(entryId = entry.id)) + boards.drop(1)
                     ScanState.Done(withEntry, 0, millis, kept!!, source).also { onResult(first) }
                 }
+            } catch (e: CancellationException) {
+                throw e  // hay otro escaneo en marcha: el estado ya es suyo
             } catch (e: Exception) {
                 Log.e("Pawneyes", "error al escanear", e)
                 ScanState.Failed(e.message ?: e.javaClass.simpleName)
             }
         }
     }
+
+    /** El estado actual si sigue siendo el del mismo escaneo que `done`; null si ya hay otro. */
+    private fun current(done: ScanState.Done): ScanState.Done? =
+        (state as? ScanState.Done)?.takeIf { it.photo === done.photo }
 
     fun dismiss() {
         state = ScanState.Idle
@@ -176,18 +192,18 @@ class ScanViewModel(app: Application) : AndroidViewModel(app) {
             val result = try {
                 withContext(Dispatchers.Default) { scanner.read(source, b.detection) }
             } finally {
-                (state as? ScanState.Done)?.let { state = it.loading(null) }
+                current(done)?.let { state = it.loading(null) }
             }
             b = b.read(result)
             // En su sitio (`index`), no en el del diagrama que se estaba viendo.
-            (state as? ScanState.Done)?.let { state = it.with(b, index) }
+            state = (current(done) ?: return null).with(b, index)
         }
         pendingSave?.join()  // que las correcciones del diagrama que se deja queden guardadas
         // Cada diagrama entra en el historial la primera vez que se ve.
         val entry = withContext(Dispatchers.IO) {
             b.entryId?.let { id -> history.entries().find { it.id == id } } ?: addToHistory(b.result!!)
         }
-        val now = state as? ScanState.Done ?: return null
+        val now = current(done) ?: return null
         val selected = b.copy(entryId = entry.id)
         state = now.with(selected, index)
         return selected to entry.fen
@@ -399,6 +415,7 @@ class ScanViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     override fun onCleared() {
-        if (scannerDelegate.isInitialized()) scanner.close()
+        // Aparte: cerrar espera a la lectura en marcha, y esto corre en el hilo principal.
+        if (scannerDelegate.isInitialized()) thread { scanner.close() }
     }
 }
