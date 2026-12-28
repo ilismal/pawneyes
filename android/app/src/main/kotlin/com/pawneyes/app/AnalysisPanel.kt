@@ -13,6 +13,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import com.pawneyes.board.LocalPieceLetters
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -71,6 +72,17 @@ private fun headline(line: EngineLine, sideToMove: Side): String {
     return stringResource(R.string.analysis_mate, kotlin.math.abs(mate), stringResource(winner))
 }
 
+/**
+ * Lo que el panel muestra según la posición. Con el motor en marcha se refresca varias veces por
+ * segundo sin que la posición cambie: se calcula una sola vez (#59).
+ */
+private class PositionStatus(position: Position) {
+    val legal = position.isLegal()
+    val hasMoves = legal && position.legalMoves().isNotEmpty()
+    val checkmate = legal && position.isCheckmate()
+    val stalemate = legal && position.isStalemate()
+}
+
 @Composable
 fun AnalysisPanel(
     enabled: Boolean,
@@ -84,6 +96,8 @@ fun AnalysisPanel(
     onBookLine: (() -> Unit)? = null,
     exerciseSeen: Boolean = false,
 ) {
+    val status = remember(position) { PositionStatus(position) }
+    val letters = LocalPieceLetters.current
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Switch(checked = enabled, onCheckedChange = onToggle)
@@ -91,7 +105,7 @@ fun AnalysisPanel(
                 modifier = Modifier.weight(1f))
         }
         // Solo si hay algo que resolver o jugar: posición legal y con jugadas.
-        if ((onExercise != null || onPlay != null || onBookLine != null) && position.isLegal() && position.legalMoves().isNotEmpty()) {
+        if ((onExercise != null || onPlay != null || onBookLine != null) && status.hasMoves) {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 // Si ya se ha visto el análisis de esta posición, el ejercicio no tiene gracia (#19).
                 onExercise?.let { TextButton(onClick = it, enabled = !exerciseSeen) { Text(stringResource(R.string.exercise_start)) } }
@@ -107,15 +121,15 @@ fun AnalysisPanel(
         val current = analysis?.takeIf { it.position == position && it.lines.isNotEmpty() }
         when {
             error != null -> Text(stringResource(R.string.analysis_error, error), color = MaterialTheme.colorScheme.error)
-            !position.isLegal() -> Text(stringResource(R.string.analysis_illegal), color = MaterialTheme.colorScheme.error,
+            !status.legal -> Text(stringResource(R.string.analysis_illegal), color = MaterialTheme.colorScheme.error,
                 style = MaterialTheme.typography.bodySmall)
             // Partida terminada: no se lanza el motor.
-            position.isCheckmate() -> {
+            status.checkmate -> {
                 val winner = if (position.sideToMove == Side.WHITE) R.string.side_black_short else R.string.side_white_short
                 Text(stringResource(R.string.analysis_checkmate, stringResource(winner)),
                     style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
             }
-            position.isStalemate() -> Text(stringResource(R.string.analysis_stalemate),
+            status.stalemate -> Text(stringResource(R.string.analysis_stalemate),
                 style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
             current == null -> Text(stringResource(R.string.analysis_thinking), style = MaterialTheme.typography.bodySmall)
             else -> {
@@ -132,14 +146,15 @@ fun AnalysisPanel(
                 Text(stringResource(R.string.analysis_tap_line), style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
                 for (line in current.lines) {
+                    val pv = line.pv.take(10)
+                    val san = remember(position, pv, letters) { position.lineToSan(pv, letters) }
                     Row(
                         Modifier.fillMaxWidth().clickable { onLineClick(line) }.padding(vertical = 4.dp),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         Text(line.whiteScore(side), Modifier.width(56.dp), fontFamily = FontFamily.Monospace,
                             style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Bold)
-                        Text(position.lineToSan(line.pv.take(10), LocalPieceLetters.current), style = MaterialTheme.typography.bodySmall,
-                            maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        Text(san, style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     }
                 }
             }

@@ -12,6 +12,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.listSaver
 import com.pawneyes.board.LocalPieceLetters
 import androidx.compose.ui.Alignment
@@ -66,6 +67,9 @@ fun LineExplorer(
     val line = exploration.line
     val i = exploration.index
     val last = line.moves.getOrNull(i - 1)
+    // Una partida entera del libro es larga, y con el motor en marcha esto se refresca sin parar (#59).
+    val letters = LocalPieceLetters.current
+    val sans = remember(line, letters) { line.san(letters) }
     BoardLayout(
         modifier,
         aboveBoard = { Text(stringResource(R.string.explore_title), style = MaterialTheme.typography.titleSmall) },
@@ -96,7 +100,7 @@ fun LineExplorer(
         Text(
             buildAnnotatedString {
                 if (i == 0) withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append(stringResource(R.string.explore_start)) }
-                line.san(LocalPieceLetters.current).forEachIndexed { k, san ->
+                sans.forEachIndexed { k, san ->
                     append(if (k == 0 && i != 0) "" else "  ")
                     val text = if (k > 0 && san.contains("...")) san.substringAfter("... ") else san
                     if (k == i - 1) withStyle(SpanStyle(fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)) { append(text) }

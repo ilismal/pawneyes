@@ -39,18 +39,20 @@ class Game(val start: Position, moves: List<Move> = emptyList()) {
         num + p.toSan(m, letters)
     }
 
-    val result: GameResult?
-        get() {
-            val p = position
-            if (p.legalMoves().isEmpty()) {
-                return if (p.isInCheck(p.sideToMove)) GameResult.Checkmate(p.sideToMove.opponent) else GameResult.Stalemate
-            }
-            if (insufficientMaterial(p)) return GameResult.InsufficientMaterial
-            if (p.halfmoveClock >= 100) return GameResult.FiftyMoves
-            val key = repetitionKey(p)
-            if (positions.count { repetitionKey(it) == key } >= 3) return GameResult.Repetition
-            return null
+    /** La partida no cambia (cada jugada crea otra), así que se calcula una sola vez. */
+    val result: GameResult? by lazy { computeResult() }
+
+    private fun computeResult(): GameResult? {
+        val p = position
+        if (p.legalMoves().isEmpty()) {
+            return if (p.isInCheck(p.sideToMove)) GameResult.Checkmate(p.sideToMove.opponent) else GameResult.Stalemate
         }
+        if (insufficientMaterial(p)) return GameResult.InsufficientMaterial
+        if (p.halfmoveClock >= 100) return GameResult.FiftyMoves
+        val key = repetitionKey(p)
+        if (positions.count { repetitionKey(it) == key } >= 3) return GameResult.Repetition
+        return null
+    }
 
     private fun repetitionKey(p: Position) = "${p.placement()} ${p.sideToMove} ${p.castling} ${p.enPassant}"
 
