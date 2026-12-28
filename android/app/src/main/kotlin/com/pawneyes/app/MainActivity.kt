@@ -370,10 +370,10 @@ private fun PawneyesApp(shared: MutableState<Uri?>) {
                 return@Scaffold
             }
             if (bookLine) {
-                BookLineDialog(editor.position, onDismiss = { bookLine = false }, onLoad = { moves ->
+                BookLineDialog(editor.position, onDismiss = { bookLine = false }, onLoad = { line ->
                     bookLine = false
                     // Se recorre desde la posición del tablero, empezando antes de la primera jugada.
-                    exploration = Exploration(com.pawneyes.chess.Line(editor.position, moves.map { it.uci }), 0)
+                    exploration = Exploration(line, 0)
                 })
             }
             if (playSetup) {

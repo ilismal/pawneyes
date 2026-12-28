@@ -166,9 +166,12 @@ object BookLine {
     private fun algebraic(p: Position, token: String): List<Move>? {
         val t = norm(token)
         if (t.isEmpty()) return null
-        val legal = p.legalMoves()
-        val found = legal.filter { mv ->
-            PieceLetters.entries.any { letters -> norm(p.toSan(mv, letters)) == t }
+        // Escribir la notación de una jugada es caro (mira las demás legales y si da mate): solo la
+        // de las que van a una casilla nombrada en el texto (#60). El enroque no nombra ninguna.
+        val castling = t.startsWith("O-O")
+        val found = p.legalMoves().filter { mv ->
+            (castling || Square.name(mv.to) in t) &&
+                PieceLetters.entries.any { letters -> norm(p.toSan(mv, letters)) == t }
         }
         if (found.isNotEmpty()) return found
         // Parece algebraica (acaba en casilla), pero no es legal aquí.

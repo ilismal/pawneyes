@@ -68,6 +68,22 @@ class BookLineTest {
     }
 
     @Test
+    fun everyLegalMoveIsFoundByItsNotation() {
+        // Con enroques, coronaciones, captura al paso, jaques y piezas que hay que distinguir.
+        for (fen in listOf(
+            "r3k2r/1P4P1/8/3pP3/2N1N3/8/8/R3K2R w KQkq d6 0 2",
+            "R6R/8/8/3Q4/8/8/1k6/R2Q3K w - - 0 1",
+            "8/8/8/8/8/6k1/p7/6K1 b - - 0 1",
+        )) {
+            val p = Position.fromFen(fen)
+            for (move in p.legalMoves()) for (letters in PieceLetters.entries) {
+                val san = p.toSan(move, letters)
+                assertTrue("$fen: $san", move in BookLine.candidates(p, san).orEmpty())
+            }
+        }
+    }
+
+    @Test
     fun ambiguousIllegalAndUnknownStop() {
         // «C×P» no dice cuál de los dos caballos: se para ahí, con lo leído hasta entonces.
         val p = Position.fromFen("4k3/8/8/3p4/8/2N1N3/8/4K3 w - - 0 1")

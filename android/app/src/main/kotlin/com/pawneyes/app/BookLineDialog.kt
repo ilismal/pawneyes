@@ -11,9 +11,11 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -21,21 +23,40 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.pawneyes.chess.BookLine
+import com.pawneyes.chess.Line
 import com.pawneyes.chess.Move
 import com.pawneyes.chess.Position
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+
+/** Lo que se ha entendido del texto, como línea, y dónde se ha parado si no era todo. */
+private class Checked(val line: Line, val error: BookLine.Result.Error?)
 
 /**
  * Escribir o pegar jugadas del libro (#5), en descriptiva («1. P4R, P4R 2. C3AR») o en
  * algebraica, y recorrerlas desde la posición del tablero.
  */
 @Composable
-fun BookLineDialog(start: Position, onLoad: (List<Move>) -> Unit, onDismiss: () -> Unit) {
+fun BookLineDialog(start: Position, onLoad: (Line) -> Unit, onDismiss: () -> Unit) {
     var text by rememberSaveable { mutableStateOf("") }
     // Se guarda si ya se ha intentado cargar, no el resultado: al girar el móvil se vuelve a
     // analizar el texto y el error sigue a la vista (#35).
     var checked by rememberSaveable { mutableStateOf(false) }
-    val result = remember(checked, text, start) { if (checked) BookLine.parse(start, text) else null }
-    val error = result as? BookLine.Result.Error
+    var result by remember(checked, text, start) { mutableStateOf<Checked?>(null) }
+    val error = result?.error
+    val load by rememberUpdatedState(onLoad)
+    // Una partida larga tarda: se analiza una sola vez y fuera del hilo principal (#60).
+    LaunchedEffect(checked, text, start) {
+        if (!checked) return@LaunchedEffect
+        val r = withContext(Dispatchers.Default) {
+            fun line(moves: List<Move>) = Line(start, moves.map { it.uci })
+            when (val parsed = BookLine.parse(start, text)) {
+                is BookLine.Result.Ok -> Checked(line(parsed.moves), null)
+                is BookLine.Result.Error -> Checked(line(parsed.moves), parsed)
+            }
+        }
+        if (r.error == null && r.line.size > 0) load(r.line) else result = r
+    }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -66,17 +87,17 @@ fun BookLineDialog(start: Position, onLoad: (List<Move>) -> Unit, onDismiss: () 
             }
         },
         confirmButton = {
-            if (error != null && error.moves.isNotEmpty()) {
+            val understood = result?.line
+            if (error != null && understood != null && understood.size > 0) {
                 // Lo que sí se ha entendido se puede recorrer igualmente.
-                TextButton(onClick = { onLoad(error.moves) }) {
-                    Text(pluralStringResource(R.plurals.book_load_partial, error.moves.size, error.moves.size))
+                TextButton(onClick = { onLoad(understood) }) {
+                    Text(pluralStringResource(R.plurals.book_load_partial, understood.size, understood.size))
                 }
             } else {
-                TextButton(onClick = {
-                    val r = BookLine.parse(start, text)
-                    checked = true
-                    if (r is BookLine.Result.Ok && r.moves.isNotEmpty()) onLoad(r.moves)
-                }, enabled = text.isNotBlank()) { Text(stringResource(R.string.book_load)) }
+                val checking = checked && result == null
+                TextButton(onClick = { checked = true }, enabled = text.isNotBlank() && !checking) {
+                    Text(stringResource(R.string.book_load))
+                }
             }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.game_cancel)) } },
