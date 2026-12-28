@@ -1,5 +1,6 @@
 package com.pawneyes.vision
 
+import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.util.Log
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -32,12 +33,11 @@ class VisionParityTest {
     @Before
     fun requireFixtures() = assertTrue("faltan fixtures-publicos/", boards.isNotEmpty())
 
-    private fun rgba(asset: String): Mat {
-        val bitmap = context.assets.open(asset).use {
-            BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply { inScaled = false })!!
-        }
-        return Mat().also { Utils.bitmapToMat(bitmap, it) }
+    private fun bitmap(asset: String): Bitmap = context.assets.open(asset).use {
+        BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply { inScaled = false })!!
     }
+
+    private fun rgba(asset: String): Mat = Mat().also { Utils.bitmapToMat(bitmap(asset), it) }
 
     private fun gray(asset: String): Mat =
         Mat().also { Imgproc.cvtColor(rgba(asset), it, Imgproc.COLOR_RGBA2GRAY) }
@@ -146,11 +146,16 @@ class VisionParityTest {
             for ((dir, b) in boards) {
                 val name = "$dir/${b.getString("name")}"
                 val start = System.currentTimeMillis()
-                val result = scanner.scan(rgba("$dir/${b.getString("photo")}"))
+                // Como la app: detectar y luego leer. Python lee el mejor, el de las esquinas de «quad».
+                val photo = bitmap("$dir/${b.getString("photo")}")
+                val corner = b.getJSONArray("quad").getJSONArray(0)
+                val best = scanner.detectAll(photo)
+                    .minByOrNull { hypot(it.quad[0] - corner.getDouble(0), it.quad[1] - corner.getDouble(1)) }
+                assertNotNull("$name: sin tablero", best)
+                val result = scanner.read(photo, best!!)
                 val millis = System.currentTimeMillis() - start
-                assertNotNull("$name: sin tablero", result)
                 // La posición ya va girada si el texto dice que está impresa desde las negras.
-                val placement = result!!.position.placement()
+                val placement = result.position.placement()
                 val ctx = result.context!!
                 val side = when (ctx.side) {
                     com.pawneyes.chess.Side.WHITE -> "w"

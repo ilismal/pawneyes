@@ -32,12 +32,16 @@ enum class PieceLetters(private val letters: Map<PieceType, Char>) {
 }
 
 private val PROMOTIONS = listOf(PieceType.QUEEN, PieceType.ROOK, PieceType.BISHOP, PieceType.KNIGHT)
-private val KNIGHT = listOf(1 to 2, 2 to 1, 2 to -1, 1 to -2, -1 to -2, -2 to -1, -2 to 1, -1 to 2)
-private val KING = listOf(1 to 0, 1 to 1, 0 to 1, -1 to 1, -1 to 0, -1 to -1, 0 to -1, 1 to -1)
-private val ROOK = listOf(1 to 0, -1 to 0, 0 to 1, 0 to -1)
-private val BISHOP = listOf(1 to 1, 1 to -1, -1 to 1, -1 to -1)
 
-private fun step(square: Int, df: Int, dr: Int): Int? {
+// Pasos (columna, fila) de cada pieza; también los usa Validation.kt para las casillas atacadas.
+internal val KNIGHT_STEPS = listOf(1 to 2, 2 to 1, 2 to -1, 1 to -2, -1 to -2, -2 to -1, -2 to 1, -1 to 2)
+internal val KING_STEPS = listOf(1 to 0, 1 to 1, 0 to 1, -1 to 1, -1 to 0, -1 to -1, 0 to -1, 1 to -1)
+internal val ROOK_DIRS = listOf(1 to 0, -1 to 0, 0 to 1, 0 to -1)
+internal val BISHOP_DIRS = listOf(1 to 1, 1 to -1, -1 to 1, -1 to -1)
+internal val QUEEN_DIRS = ROOK_DIRS + BISHOP_DIRS
+
+/** La casilla a `df` columnas y `dr` filas de `square`, o null si cae fuera del tablero. */
+internal fun step(square: Int, df: Int, dr: Int): Int? {
     val f = Square.file(square) + df
     val r = Square.rank(square) + dr
     return if (f in 0..7 && r in 0..7) Square.of(f, r) else null
@@ -72,16 +76,16 @@ private fun Position.pseudoLegalMoves(): List<Move> {
                 }
             }
             PieceType.KNIGHT, PieceType.KING -> {
-                for ((df, dr) in if (piece.type == PieceType.KNIGHT) KNIGHT else KING) {
+                for ((df, dr) in if (piece.type == PieceType.KNIGHT) KNIGHT_STEPS else KING_STEPS) {
                     val to = step(from, df, dr) ?: continue
                     if (this[to]?.side != side) moves += Move(from, to)
                 }
             }
             else -> {
                 val dirs = when (piece.type) {
-                    PieceType.ROOK -> ROOK
-                    PieceType.BISHOP -> BISHOP
-                    else -> ROOK + BISHOP
+                    PieceType.ROOK -> ROOK_DIRS
+                    PieceType.BISHOP -> BISHOP_DIRS
+                    else -> QUEEN_DIRS
                 }
                 for ((df, dr) in dirs) {
                     var to = step(from, df, dr)

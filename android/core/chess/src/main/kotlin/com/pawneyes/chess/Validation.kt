@@ -55,38 +55,28 @@ private fun Position.isValidEnPassant(square: Int): Boolean {
         this[Square.of(file, pawnRank)] == Piece(pawnSide, PieceType.PAWN)
 }
 
-private val KNIGHT_STEPS = listOf(1 to 2, 2 to 1, 2 to -1, 1 to -2, -1 to -2, -2 to -1, -2 to 1, -1 to 2)
-private val KING_STEPS = listOf(1 to 0, 1 to 1, 0 to 1, -1 to 1, -1 to 0, -1 to -1, 0 to -1, 1 to -1)
-private val ROOK_DIRS = listOf(1 to 0, -1 to 0, 0 to 1, 0 to -1)
-private val BISHOP_DIRS = listOf(1 to 1, 1 to -1, -1 to 1, -1 to -1)
-
 /** Casillas que ataca la pieza de `from` (no son jugadas: un peón ataca en diagonal). */
 private fun Position.attacks(from: Int): Set<Int> {
     val piece = this[from] ?: return emptySet()
-    val f = Square.file(from)
-    val r = Square.rank(from)
-    fun at(df: Int, dr: Int): Int? =
-        if (f + df in 0..7 && r + dr in 0..7) Square.of(f + df, r + dr) else null
     fun rays(dirs: List<Pair<Int, Int>>): Set<Int> = buildSet {
         for ((df, dr) in dirs) {
-            var k = 1
-            while (true) {
-                val sq = at(df * k, dr * k) ?: break
-                add(sq)
-                if (this@attacks[sq] != null) break
-                k++
+            var to = step(from, df, dr)
+            while (to != null) {
+                add(to)
+                if (this@attacks[to] != null) break
+                to = step(to, df, dr)
             }
         }
     }
     return when (piece.type) {
         PieceType.PAWN -> {
             val dr = if (piece.side == Side.WHITE) 1 else -1
-            setOfNotNull(at(-1, dr), at(1, dr))
+            setOfNotNull(step(from, -1, dr), step(from, 1, dr))
         }
-        PieceType.KNIGHT -> KNIGHT_STEPS.mapNotNullTo(mutableSetOf()) { (df, dr) -> at(df, dr) }
-        PieceType.KING -> KING_STEPS.mapNotNullTo(mutableSetOf()) { (df, dr) -> at(df, dr) }
+        PieceType.KNIGHT -> KNIGHT_STEPS.mapNotNullTo(mutableSetOf()) { (df, dr) -> step(from, df, dr) }
+        PieceType.KING -> KING_STEPS.mapNotNullTo(mutableSetOf()) { (df, dr) -> step(from, df, dr) }
         PieceType.BISHOP -> rays(BISHOP_DIRS)
         PieceType.ROOK -> rays(ROOK_DIRS)
-        PieceType.QUEEN -> rays(ROOK_DIRS + BISHOP_DIRS)
+        PieceType.QUEEN -> rays(QUEEN_DIRS)
     }
 }

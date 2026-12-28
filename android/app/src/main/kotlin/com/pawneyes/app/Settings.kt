@@ -8,8 +8,6 @@ import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.pawneyes.board.BoardStyle
-import com.pawneyes.board.BoardTheme
-import com.pawneyes.board.PieceSet
 import com.pawneyes.chess.PieceLetters
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map

@@ -28,7 +28,6 @@
     <string name="training_save">Guardar para entrenar</string>
     <string name="training_saved">Guardado ✓</string>
     <string name="training_hint">Corrige antes las casillas: se guarda la foto con la posición del tablero.</string>
-    <string name="menu_more">Más opciones</string>
     <string name="training_export">Exportar para entrenar (%1$d)</string>
     <string name="training_export_title">Escaneos para entrenar</string>
     <string name="training_clear">Borrar los guardados</string>

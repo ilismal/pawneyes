@@ -124,9 +124,6 @@ class BoardEditorState(initial: Position, flipped: Boolean = false, marked: Set<
         change(p.copy(castling = p.castling intersect p.plausibleCastling(), enPassant = null), marked - square)
     }
 
-    /** Corrige una casilla dudosa con una de las opciones del escáner y la da por revisada. */
-    fun resolve(square: Int, piece: Piece?) = set(square, piece)
-
     /**
      * Mueve una pieza de `from` a `to`, por arrastre (#25) o con dos toques (#27); fuera del
      * tablero (`to` null), la quita. Las dos casillas dejan de estar marcadas como dudosas.
@@ -219,7 +216,7 @@ fun BoardEditor(
     }
     choosing?.let { sq ->
         AlternativesDialog(sq, alternativesFor!!(sq),
-            onPick = { piece -> confirm(); state.resolve(sq, piece); choosing = null },
+            onPick = { piece -> confirm(); state.set(sq, piece); choosing = null },
             onKeep = { confirm(); state.accept(sq); choosing = null },
             onOther = { choosing = null; editing = sq },
             onDismiss = { choosing = null })

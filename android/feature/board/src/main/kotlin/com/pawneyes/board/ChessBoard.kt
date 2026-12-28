@@ -28,9 +28,7 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import com.pawneyes.chess.Piece
-import com.pawneyes.chess.PieceType
 import com.pawneyes.chess.Position
-import com.pawneyes.chess.Side
 import kotlin.math.roundToInt
 
 private val MarkColor = Color(0xFFD32F2F)

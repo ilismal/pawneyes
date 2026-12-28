@@ -20,7 +20,6 @@ from torch import nn
 
 sys.path.insert(0, str(Path(__file__).parent))
 import net_pb2  # noqa: E402
-from policy_index_lc0 import policy_index  # noqa: E402
 
 EPS = 1e-5
 
@@ -116,6 +115,3 @@ class MaiaNet(nn.Module):
         model.policy.weight.data = torch.from_numpy(_decode(w.policy.weights).reshape(80, ch, 3, 3))
         model.policy.bias.data = torch.from_numpy(_decode(w.policy.biases))
         return model.eval()
-
-
-POLICY_INDEX = policy_index

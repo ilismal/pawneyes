@@ -51,29 +51,10 @@ class Scanner(private val classifier: SquareClassifier, private val text: TextRe
     private val lock = Any()
     private var closed = false
 
-    /** `null` si no se encuentra ningún tablero en la foto. */
-    fun scan(photo: Bitmap): ScanResult? = withMat(photo) { scan(it) }
-
-    /** `rgba`: foto RGBA (CV_8UC4) de cualquier tamaño. El mejor tablero, o null si no hay. */
-    fun scan(rgba: Mat): ScanResult? = withMats {
-        val photo = keep(resizeToWorkSize(rgba))
-        BoardDetector.detect(photo)?.let { read(rgba, photo, it) }
-    }
-
     /**
-     * Todos los diagramas de la foto (#10), en orden de lectura: de arriba abajo y, a la
-     * misma altura, de izquierda a derecha. Vacía si no hay ninguno.
-     */
-    fun scanAll(rgba: Mat): List<ScanResult> = withMats {
-        val photo = keep(resizeToWorkSize(rgba))
-        readingOrder(BoardDetector.detectAll(photo)).map { read(rgba, photo, it) }
-    }
-
-    fun scanAll(photo: Bitmap): List<ScanResult> = withMat(photo) { scanAll(it) }
-
-    /**
-     * Solo detectar (#23): los tableros de la foto en orden de lectura, sin leerlos. Las
-     * esquinas están en la escala de trabajo; se leen después con [read].
+     * Los diagramas de la foto (#10) sin leerlos (#23), en orden de lectura: de arriba abajo y,
+     * a la misma altura, de izquierda a derecha. Vacía si no hay ninguno. Las esquinas están
+     * en la escala de trabajo; se leen después con [read].
      */
     fun detectAll(photo: Bitmap): List<BoardDetector.Detection> = withMat(photo) { rgba ->
         readingOrder(BoardDetector.detectAll(keep(resizeToWorkSize(rgba))))
@@ -143,7 +124,7 @@ class Scanner(private val classifier: SquareClassifier, private val text: TextRe
 
     companion object {
         /** La foto se lleva a PHOTO_PX de lado largo, como al generar los fixtures. */
-        fun resizeToWorkSize(rgba: Mat): Mat {
+        private fun resizeToWorkSize(rgba: Mat): Mat {
             val f = VisionSpec.PHOTO_PX.toDouble() / max(rgba.rows(), rgba.cols())
             val out = Mat()
             Imgproc.resize(rgba, out, Size(), f, f, Imgproc.INTER_AREA)

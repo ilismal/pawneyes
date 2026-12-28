@@ -6,7 +6,7 @@ Referencia en Python para portar a Kotlin y para generar los fixtures de paridad
 import chess
 import numpy as np
 
-from policy_index_lc0 import policy_index
+from policy_index import policy_index
 
 PIECES = [chess.PAWN, chess.KNIGHT, chess.BISHOP, chess.ROOK, chess.QUEEN, chess.KING]
 INDEX = {m: i for i, m in enumerate(policy_index)}

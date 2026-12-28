@@ -14,9 +14,6 @@ object EngineHolder {
         engine ?: StockfishEngine.start(context.applicationContext).also { engine = it }
     }
 
-    /** El motor si ya está arrancado (para pararlo sin arrancarlo). */
-    fun current(): StockfishEngine? = engine
-
     fun close() {
         engine?.close()
         engine = null
