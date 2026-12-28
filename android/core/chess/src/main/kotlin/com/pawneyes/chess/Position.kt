@@ -7,7 +7,22 @@ enum class Castling(val letter: Char, val side: Side, val kingHome: String, val 
     BLACK_QUEENSIDE('q', Side.BLACK, "e8", "a8"),
 }
 
-class FenException(message: String) : IllegalArgumentException(message)
+class FenException(val problem: FenProblem) : IllegalArgumentException("FEN no válido: $problem")
+
+/** Qué le pasa a un FEN; el texto para el usuario lo pone la interfaz, en su idioma (#48). */
+sealed interface FenProblem {
+    /** Vacío o con demasiados campos. */
+    data object FieldCount : FenProblem
+    data object SideToMove : FenProblem
+    data class EnPassant(val text: String) : FenProblem
+    data object HalfmoveClock : FenProblem
+    data object MoveNumber : FenProblem
+    data object RowCount : FenProblem
+    data class UnknownPiece(val char: Char) : FenProblem
+    data class RowLength(val rank: Int) : FenProblem
+    data class CastlingRight(val char: Char) : FenProblem
+    data object RepeatedCastling : FenProblem
+}
 
 /** Posición completa (lo que describe un FEN). Inmutable. */
 data class Position(
@@ -77,30 +92,30 @@ data class Position(
         fun fromFen(fen: String): Position {
             val fields = fen.trim().split(Regex("\\s+"))
             if (fields.isEmpty() || fields.size > 6 || fields[0].isEmpty()) {
-                throw FenException("FEN vacío o con demasiados campos")
+                throw FenException(FenProblem.FieldCount)
             }
             val board = parsePlacement(fields[0])
             val side = when (fields.getOrElse(1) { "w" }) {
                 "w" -> Side.WHITE
                 "b" -> Side.BLACK
-                else -> throw FenException("el turno debe ser «w» o «b»")
+                else -> throw FenException(FenProblem.SideToMove)
             }
             val castling = parseCastling(fields.getOrElse(2) { "-" })
             val enPassant = fields.getOrElse(3) { "-" }.let {
                 if (it == "-") null else Square.parse(it)
                     ?.takeIf { sq -> Square.rank(sq) == 2 || Square.rank(sq) == 5 }
-                    ?: throw FenException("casilla de captura al paso no válida: $it")
+                    ?: throw FenException(FenProblem.EnPassant(it))
             }
             val halfmove = fields.getOrElse(4) { "0" }.toIntOrNull()?.takeIf { it >= 0 }
-                ?: throw FenException("contador de medias jugadas no válido")
+                ?: throw FenException(FenProblem.HalfmoveClock)
             val fullmove = fields.getOrElse(5) { "1" }.toIntOrNull()?.takeIf { it >= 1 }
-                ?: throw FenException("número de jugada no válido")
+                ?: throw FenException(FenProblem.MoveNumber)
             return Position(board, side, castling, enPassant, halfmove, fullmove)
         }
 
         private fun parsePlacement(placement: String): List<Piece?> {
             val rows = placement.split("/")
-            if (rows.size != 8) throw FenException("la colocación debe tener 8 filas")
+            if (rows.size != 8) throw FenException(FenProblem.RowCount)
             val board = ArrayList<Piece?>(Square.COUNT)
             rows.forEachIndexed { i, row ->
                 var count = 0
@@ -109,11 +124,11 @@ data class Position(
                         repeat(c - '0') { board.add(null) }
                         count += c - '0'
                     } else {
-                        board.add(Piece.fromFen(c) ?: throw FenException("pieza desconocida: «$c»"))
+                        board.add(Piece.fromFen(c) ?: throw FenException(FenProblem.UnknownPiece(c)))
                         count++
                     }
                 }
-                if (count != 8) throw FenException("la fila ${8 - i} no tiene 8 casillas")
+                if (count != 8) throw FenException(FenProblem.RowLength(8 - i))
             }
             return board
         }
@@ -121,9 +136,9 @@ data class Position(
         private fun parseCastling(field: String): Set<Castling> {
             if (field == "-") return emptySet()
             val rights = field.map { c ->
-                Castling.entries.find { it.letter == c } ?: throw FenException("enroque no válido: «$c»")
+                Castling.entries.find { it.letter == c } ?: throw FenException(FenProblem.CastlingRight(c))
             }
-            if (rights.size != rights.toSet().size) throw FenException("enroque repetido")
+            if (rights.size != rights.toSet().size) throw FenException(FenProblem.RepeatedCastling)
             return rights.toSet()
         }
     }

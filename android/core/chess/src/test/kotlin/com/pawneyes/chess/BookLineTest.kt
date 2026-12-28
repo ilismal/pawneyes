@@ -106,4 +106,25 @@ class BookLineTest {
         assertEquals(listOf("C4D", "C(3A)xD", "R1A"), BookLine.tokens("18. C4D, … 19. C(3A)xD!, R1A | ..."))
         assertEquals(listOf("T1A"), BookLine.tokens("19. ..., T1A"))
     }
+
+    @Test
+    fun theRestOfTheTextTellsKingFromRook() {
+        // Con el rey en g1 y la torre en e1, «Rf1» puede ser del rey (español) o de la torre (inglés).
+        val p = Position.fromFen("6nk/8/8/8/8/8/8/4R1K1 w - - 0 1")
+        fun moves(text: String) = (BookLine.parse(p, text) as BookLine.Result.Ok).moves.map { it.uci }
+        assertEquals(listOf("e1f1", "g8f6"), moves("1. Rf1 Nf6"))
+        assertEquals(listOf("g1f1", "g8f6"), moves("1. Rf1 Cf6"))
+        // Sin nada que lo aclare, es ambigua, y se enseña con las letras que se pidan.
+        val english = BookLine.parse(p, "1. Rf1", PieceLetters.ENGLISH) as BookLine.Result.Error
+        assertEquals(BookLine.Reason.Ambiguous(listOf("Kf1", "Rf1")), english.reason)
+        val spanish = BookLine.parse(p, "1. Rf1") as BookLine.Result.Error
+        assertEquals(BookLine.Reason.Ambiguous(listOf("Rf1", "Tf1")), spanish.reason)
+    }
+
+    @Test
+    fun englishAnnotationsAreIgnored() {
+        assertEquals(listOf("e4", "e5", "Qh5", "Nc6", "Bc4", "Nf6", "Qxf7"),
+            BookLine.tokens("1. e4 e5 2. Qh5 Nc6 3. Bc4 Nf6 4. Qxf7 checkmate"))
+        assertEquals(listOf("Bb5", "exd6"), BookLine.tokens("3. Bb5 ch, 7. exd6 e.p."))
+    }
 }

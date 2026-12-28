@@ -1,13 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Inglés, el idioma por defecto (#48). Los textos en español, en values-es. -->
 <resources>
-    <string name="camera_searching">Encuadra el diagrama, de frente y con buena luz</string>
-    <string name="camera_hold_still">Mantén el móvil quieto…</string>
-    <string name="camera_capturing">Haciendo la foto…</string>
-    <string name="camera_shoot">Hacer foto</string>
-    <string name="camera_close">Cerrar</string>
-    <string name="camera_permission">Pawneyes necesita la cámara para fotografiar el diagrama. También puedes cerrar y elegir una foto de la galería.</string>
-    <string name="camera_permission_retry">Dar permiso</string>
+    <string name="camera_searching">Frame the diagram, straight on and in good light</string>
+    <string name="camera_hold_still">Hold the phone still…</string>
+    <string name="camera_capturing">Taking the photo…</string>
+    <string name="camera_shoot">Take photo</string>
+    <string name="camera_close">Close</string>
+    <string name="camera_permission">Pawneyes needs the camera to photograph the diagram. You can also close this and pick a photo from the gallery.</string>
+    <string name="camera_permission_retry">Allow</string>
     <string name="camera_zoom">%1$.1f×</string>
-    <string name="camera_torch_on">Linterna</string>
-    <string name="camera_torch_off">Apagar linterna</string>
+    <string name="camera_torch_on">Torch</string>
+    <string name="camera_torch_off">Turn torch off</string>
 </resources>

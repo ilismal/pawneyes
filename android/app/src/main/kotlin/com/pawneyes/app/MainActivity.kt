@@ -140,7 +140,7 @@ private fun PawneyesApp(shared: MutableState<Uri?>) {
         val settingsScope = rememberCoroutineScope()
         CompositionLocalProvider(
             LocalBoardStyle provides settings.style,
-            LocalPieceLetters provides settings.letters,
+            LocalPieceLetters provides (settings.letters ?: Language.letters(textLocale())),
         ) {
         val vm: ScanViewModel = viewModel()
         val analysisVm: AnalysisViewModel = viewModel()
@@ -470,7 +470,7 @@ private fun PawneyesApp(shared: MutableState<Uri?>) {
                 val share: @Composable () -> Unit = {
                     val bestLine = best?.let { Line(editor.position, it.pv) }
                     val comment = best?.let {
-                        stringResource(R.string.share_engine_comment, it.depth, it.whiteScore(editor.position.sideToMove))
+                        stringResource(R.string.share_engine_comment, it.depth, it.whiteScore(editor.position.sideToMove, textLocale()))
                     }
                     ShareButton(
                         onPgn = { Sharing.sharePgn(context, editor.position, bestLine?.moves.orEmpty(), comment) },
@@ -633,9 +633,7 @@ private fun ScanPanel(
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(stringResource(R.string.history_card_title), style = MaterialTheme.typography.titleSmall)
                     ScanLabel(label, proposed = false, onEditLabel)
-                    Text(java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.MEDIUM, java.text.DateFormat.SHORT,
-                        java.util.Locale.forLanguageTag("es")).format(java.util.Date(state.entry.createdAt)),
-                        style = MaterialTheme.typography.bodySmall)
+                    Text(entryDate(state.entry.createdAt), style = MaterialTheme.typography.bodySmall)
                     Text(stringResource(R.string.history_card_hint), style = MaterialTheme.typography.bodySmall)
                     TextButton(onClick = onDismiss) { Text(stringResource(R.string.hide)) }
                 }
@@ -708,7 +706,7 @@ private fun TrainingMenu(vm: ScanViewModel, onHistory: () -> Unit, onSettings: (
                 enabled = vm.historyEntries.isNotEmpty(),
                 onClick = {
                     open = false
-                    exportHistory.launch("pawneyes-historial-" +
+                    exportHistory.launch(res.getString(R.string.history_export_file) + "-" +
                         java.text.SimpleDateFormat("yyyyMMdd", java.util.Locale.ROOT).format(java.util.Date()) + ".zip")
                 },
             )

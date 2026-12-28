@@ -58,6 +58,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import com.pawneyes.chess.Castling
 import com.pawneyes.chess.FenException
+import com.pawneyes.chess.FenProblem
 import com.pawneyes.chess.Issue
 import com.pawneyes.chess.Piece
 import com.pawneyes.chess.PieceType
@@ -347,12 +348,12 @@ private fun CastlingRights(state: BoardEditorState) {
 @Composable
 private fun FenField(state: BoardEditorState) {
     var text by remember(state.position) { mutableStateOf(state.position.toFen()) }
-    var error by remember(state.position) { mutableStateOf<String?>(null) }
+    var error by remember(state.position) { mutableStateOf<FenProblem?>(null) }
     fun apply() {
         try {
             state.load(Position.fromFen(text))
         } catch (e: FenException) {
-            error = e.message
+            error = e.problem
         }
     }
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -366,7 +367,7 @@ private fun FenField(state: BoardEditorState) {
             label = { Text(stringResource(R.string.fen_label)) },
             textStyle = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
             isError = error != null,
-            supportingText = error?.let { { Text(stringResource(R.string.fen_invalid, it)) } },
+            supportingText = error?.let { { Text(stringResource(R.string.fen_invalid, fenText(it))) } },
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
             keyboardActions = KeyboardActions(onDone = { apply() }),
         )
@@ -377,6 +378,20 @@ private fun FenField(state: BoardEditorState) {
 @Composable
 private fun sideName(side: Side): String =
     stringResource(if (side == Side.WHITE) R.string.side_white else R.string.side_black)
+
+@Composable
+private fun fenText(problem: FenProblem): String = when (problem) {
+    FenProblem.FieldCount -> stringResource(R.string.fen_field_count)
+    FenProblem.SideToMove -> stringResource(R.string.fen_side)
+    is FenProblem.EnPassant -> stringResource(R.string.fen_en_passant, problem.text)
+    FenProblem.HalfmoveClock -> stringResource(R.string.fen_halfmove)
+    FenProblem.MoveNumber -> stringResource(R.string.fen_move_number)
+    FenProblem.RowCount -> stringResource(R.string.fen_rows)
+    is FenProblem.UnknownPiece -> stringResource(R.string.fen_piece, "${problem.char}")
+    is FenProblem.RowLength -> stringResource(R.string.fen_row_length, problem.rank)
+    is FenProblem.CastlingRight -> stringResource(R.string.fen_castling, "${problem.char}")
+    FenProblem.RepeatedCastling -> stringResource(R.string.fen_castling_repeated)
+}
 
 @Composable
 private fun issueText(issue: Issue): String = when (issue) {

@@ -17,6 +17,8 @@ import kotlin.math.max
  * el escáner la reduce a PHOTO_PX de lado largo, así que basta con algo más.
  */
 object PhotoLoader {
+    class UnreadableImage : java.io.IOException("no se pudo leer la imagen")
+
     fun load(context: Context, uri: Uri): Bitmap =
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) loadWithImageDecoder(context, uri)
         else loadLegacy(context, uri)
@@ -51,7 +53,7 @@ object PhotoLoader {
             inPreferredConfig = Bitmap.Config.ARGB_8888
         }
         val bitmap = resolver.openInputStream(uri).use { BitmapFactory.decodeStream(it, null, options) }
-            ?: error("no se pudo leer la imagen")
+            ?: throw UnreadableImage()
         val orientation = resolver.openInputStream(uri).use {
             ExifInterface(it!!).getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL)
         }

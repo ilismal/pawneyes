@@ -19,7 +19,7 @@ class TrainingStoreTest {
     fun exportReplacesPreviousZips() {
         val previous = oldZip("pawneyes-entrenamiento-20260101.zip", 0)
         val other = File(exports, "tablero.png").apply { writeText("png") }
-        val zip = store.exportZip()
+        val zip = store.exportZip("pawneyes-training")
         assertTrue(zip.exists())
         assertFalse(previous.exists())
         assertTrue(other.exists())  // la imagen del tablero no es del entrenamiento
@@ -37,7 +37,7 @@ class TrainingStoreTest {
 
     @Test
     fun clearDeletesZipsToo() {
-        store.exportZip()
+        store.exportZip("pawneyes-training")
         store.clear()
         assertEquals(0, store.count())
         assertEquals(0, exports.listFiles()!!.count { it.extension == "zip" })

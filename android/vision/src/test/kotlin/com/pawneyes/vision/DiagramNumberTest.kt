@@ -20,6 +20,9 @@ class DiagramNumberTest {
         assertEquals(49, number(below("N.º 49")))
         assertEquals(49, number(below("N° 49")))
         assertEquals(49, number(below("Núm. 49")))
+        assertEquals(49, number(below("Diagram 49")))
+        assertEquals(49, number(below("Diagram No. 49")))
+        assertEquals(49, number(below("No. 49")))
         // El caso de fixtures-publicos/caption.json.
         assertEquals(12, number(TextLine("Diagrama 12. Juegan negras y dan mate en 3", above = true, distance = 0.5)))
     }

@@ -148,11 +148,11 @@ object Orientation {
 
 /**
  * El número del diagrama según su pie (#37): «Diagrama 49», «Diagrama núm. 49», «Diag. 49»,
- * «Nº 49», «N.º 49», «Núm. 49». Se mira primero la línea más cercana, encima o debajo.
+ * «Nº 49», «N.º 49», «Núm. 49», «Diagram 49», «No. 49». Se mira primero la línea más cercana, encima o debajo.
  */
 object DiagramNumber {
     private val PATTERNS = listOf(
-        Regex("""\b(?:diagrama|diag\.?|dia\.)\s*(?:(?:num|nro)\s*\.?\s*|n\s*\.?\s*[o°]\s*\.?\s*)?(\d{1,4})\b"""),
+        Regex("""\b(?:diagrama?|diag\.?|dia\.)\s*(?:(?:num|nro)\s*\.?\s*|n\s*\.?\s*[o°]\s*\.?\s*)?(\d{1,4})\b"""),
         Regex("""\b(?:num|nro)\s*\.?\s*(\d{1,4})\b"""),
         Regex("""\bn\s*\.?\s*[o°]\s*\.?\s*(\d{1,4})\b"""),
     )

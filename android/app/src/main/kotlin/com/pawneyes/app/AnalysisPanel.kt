@@ -42,14 +42,14 @@ fun Analysis?.bestArrow(position: Position): List<Pair<Int, Int>> {
 }
 
 /** Puntuación desde el punto de vista de las blancas: «+0,27», «−1,50», «M3», «−M2». */
-fun EngineLine.whiteScore(sideToMove: Side): String {
+fun EngineLine.whiteScore(sideToMove: Side, locale: Locale): String {
     val sign = if (sideToMove == Side.WHITE) 1 else -1
     mate?.let { m ->
         val forWhite = m * sign
         return (if (forWhite > 0) "M" else "−M") + kotlin.math.abs(forWhite)
     }
     val pawns = (cp ?: 0) * sign / 100.0
-    val text = String.format(Locale.forLanguageTag("es"), "%.2f", kotlin.math.abs(pawns))
+    val text = String.format(locale, "%.2f", kotlin.math.abs(pawns))
     return (if (pawns >= 0) "+" else "−") + text
 }
 
@@ -67,7 +67,7 @@ fun EngineLine.whiteShare(sideToMove: Side): Float {
 
 @Composable
 private fun headline(line: EngineLine, sideToMove: Side): String {
-    val mate = line.mate ?: return line.whiteScore(sideToMove)
+    val mate = line.mate ?: return line.whiteScore(sideToMove, textLocale())
     val winner = if ((mate > 0) == (sideToMove == Side.WHITE)) R.string.side_white_short else R.string.side_black_short
     return stringResource(R.string.analysis_mate, kotlin.math.abs(mate), stringResource(winner))
 }
@@ -152,7 +152,7 @@ fun AnalysisPanel(
                         Modifier.fillMaxWidth().clickable { onLineClick(line) }.padding(vertical = 4.dp),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        Text(line.whiteScore(side), Modifier.width(56.dp), fontFamily = FontFamily.Monospace,
+                        Text(line.whiteScore(side, textLocale()), Modifier.width(56.dp), fontFamily = FontFamily.Monospace,
                             style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Bold)
                         Text(san, style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     }

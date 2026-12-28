@@ -2,9 +2,12 @@ package com.pawneyes.app
 
 /** Etiquetas del historial propuestas a partir del pie del diagrama (#37). */
 object Labels {
-    /** Lo que identifica la posición dentro del libro al final de una etiqueta: «, diagrama 49», « pág. 37», « 12». */
+    /** Lo que identifica la posición dentro del libro al final de una etiqueta: «, diagrama 49», « pág. 37», « 12», «, page 37». */
     private val TRAILING_NUMBER = Regex(
-        """[\s,.;:·-]*(?:(?:diagrama|diag\.?|n[uú]m\.?|n\.?\s*[º°o]\.?|p[aá]g\.?|p\.|ejercicio|ej\.?|problema|posici[oó]n)\s*)*\d+\s*$""",
+        """[\s,.;:·-]*(?:(?<!\p{L})(?:""" +
+            """diagrama|diag\.?|n[uú]m\.?|n\.?\s*[º°o]\.?|p[aá]g\.?|p\.|ejercicio|ej\.?|problema|posici[oó]n|""" +
+            """diagram|page|pp\.|exercise|ex\.?|problem|position|fig\.?""" +
+            """)\s*)*\d+\s*$""",
         RegexOption.IGNORE_CASE,
     )
 

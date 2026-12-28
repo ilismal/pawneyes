@@ -49,12 +49,18 @@ import java.io.File
 import java.text.DateFormat
 import java.time.LocalDate
 import java.util.Date
-import java.util.Locale
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-private val DATE = DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT, Locale.forLanguageTag("es"))
+/** Fecha y hora de una entrada, en el idioma de los textos. */
+@Composable
+internal fun entryDate(createdAt: Long): String {
+    val locale = textLocale()
+    return remember(createdAt, locale) {
+        DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT, locale).format(Date(createdAt))
+    }
+}
 
 /** Historial de escaneos: buscar por etiqueta, reabrir, etiquetar y borrar. */
 @Composable
@@ -160,7 +166,7 @@ private fun HistoryRow(entry: HistoryEntry, file: File, onOpen: () -> Unit, onRe
                 if (entry.label.isNotBlank()) Text(entry.label, style = MaterialTheme.typography.titleSmall)
                 else Text(stringResource(R.string.history_no_label), style = MaterialTheme.typography.titleSmall,
                     fontStyle = FontStyle.Italic, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text(DATE.format(Date(entry.createdAt)), style = MaterialTheme.typography.bodySmall)
+                Text(entryDate(entry.createdAt), style = MaterialTheme.typography.bodySmall)
                 if (entry.isGame) {
                     val n = (entry.moves.size + 1) / 2
                     Text(pluralStringResource(R.plurals.history_game, n, n),

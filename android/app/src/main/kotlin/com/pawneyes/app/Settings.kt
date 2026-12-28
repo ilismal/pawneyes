@@ -15,7 +15,8 @@ import kotlinx.coroutines.flow.map
 /** Preferencias del usuario (#11): aspecto de los tableros y letras de la notación. */
 data class AppSettings(
     val style: BoardStyle = BoardStyle(),
-    val letters: PieceLetters = PieceLetters.SPANISH,
+    /** Null mientras no se elijan: las del idioma de la app (ver [Language.letters]). */
+    val letters: PieceLetters? = null,
     /** Análisis (#24): líneas que se muestran y profundidad máxima de la búsqueda. */
     val analysisLines: Int = 3,
     val analysisDepth: Int = 40,
@@ -47,7 +48,7 @@ class SettingsStore(private val context: Context) {
             prefs[Keys.THEME] = new.style.theme.name
             prefs[Keys.PIECES] = new.style.pieces.name
             prefs[Keys.COORDINATES] = new.style.coordinates
-            prefs[Keys.LETTERS] = new.letters.name
+            new.letters?.let { prefs[Keys.LETTERS] = it.name }
             prefs[Keys.LINES] = new.analysisLines
             prefs[Keys.DEPTH] = new.analysisDepth
         }
@@ -62,7 +63,7 @@ class SettingsStore(private val context: Context) {
                 pieces = enumOr(this[Keys.PIECES], default.style.pieces),
                 coordinates = this[Keys.COORDINATES] ?: default.style.coordinates,
             ),
-            letters = enumOr(this[Keys.LETTERS], default.letters),
+            letters = PieceLetters.entries.firstOrNull { it.name == this[Keys.LETTERS] },
             analysisLines = this[Keys.LINES]?.takeIf { it in AppSettings.LINES } ?: default.analysisLines,
             analysisDepth = this[Keys.DEPTH]?.takeIf { it in AppSettings.DEPTHS } ?: default.analysisDepth,
         )

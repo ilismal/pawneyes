@@ -22,6 +22,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import com.pawneyes.board.LocalPieceLetters
 import com.pawneyes.chess.BookLine
 import com.pawneyes.chess.Line
 import com.pawneyes.chess.Move
@@ -45,12 +46,13 @@ fun BookLineDialog(start: Position, onLoad: (Line) -> Unit, onDismiss: () -> Uni
     var result by remember(checked, text, start) { mutableStateOf<Checked?>(null) }
     val error = result?.error
     val load by rememberUpdatedState(onLoad)
+    val letters = LocalPieceLetters.current
     // Una partida larga tarda: se analiza una sola vez y fuera del hilo principal (#60).
     LaunchedEffect(checked, text, start) {
         if (!checked) return@LaunchedEffect
         val r = withContext(Dispatchers.Default) {
             fun line(moves: List<Move>) = Line(start, moves.map { it.uci })
-            when (val parsed = BookLine.parse(start, text)) {
+            when (val parsed = BookLine.parse(start, text, letters)) {
                 is BookLine.Result.Ok -> Checked(line(parsed.moves), null)
                 is BookLine.Result.Error -> Checked(line(parsed.moves), parsed)
             }

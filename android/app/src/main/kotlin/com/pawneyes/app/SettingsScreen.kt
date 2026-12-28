@@ -25,12 +25,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.pawneyes.board.BoardTheme
 import com.pawneyes.board.ChessBoard
 import com.pawneyes.board.LocalBoardStyle
+import com.pawneyes.board.LocalPieceLetters
 import com.pawneyes.board.PieceSet
 import com.pawneyes.chess.Move
 import com.pawneyes.chess.Piece
@@ -67,6 +69,7 @@ fun SettingsScreen(
         Position.fromFen("r1bqkbnr/pppp1ppp/2n5/1B2p3/4P3/5N2/PPPP1PPP/RNBQK2R b KQkq - 3 3")
     }
     val line = listOf("a7a6", "b5a4", "g8f6")
+    val letters = LocalPieceLetters.current  // las elegidas o, si no, las del idioma
     Column(
         modifier.verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
@@ -83,7 +86,7 @@ fun SettingsScreen(
                 arrows = listOf(Move.fromUci("a7a6")!!.let { it.from to it.to }),
             )
         }
-        Text(sample.lineToSan(line, settings.letters), style = MaterialTheme.typography.bodyMedium,
+        Text(sample.lineToSan(line, letters), style = MaterialTheme.typography.bodyMedium,
             modifier = Modifier.align(Alignment.CenterHorizontally))
 
         Section(stringResource(R.string.settings_theme)) {
@@ -115,12 +118,26 @@ fun SettingsScreen(
             Text(stringResource(R.string.settings_pieces_credit, settings.style.pieces.credit),
                 style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
+        // En versiones anteriores a Android 13 no se puede elegir: es el del móvil.
+        if (Language.canChoose) {
+            Section(stringResource(R.string.settings_language)) {
+                val context = LocalContext.current
+                val chosen = Language.chosen(context)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FilterChip(chosen == null, { Language.choose(context, null) },
+                        { Text(stringResource(R.string.settings_language_system)) })
+                    for ((tag, name) in Language.AVAILABLE) {
+                        FilterChip(chosen == tag, { Language.choose(context, tag) }, { Text(name) })
+                    }
+                }
+            }
+        }
         Section(stringResource(R.string.settings_notation)) {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilterChip(settings.letters == PieceLetters.SPANISH,
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FilterChip(letters == PieceLetters.SPANISH,
                     { onChange { it.copy(letters = PieceLetters.SPANISH) } },
                     { Text(stringResource(R.string.settings_notation_spanish)) })
-                FilterChip(settings.letters == PieceLetters.ENGLISH,
+                FilterChip(letters == PieceLetters.ENGLISH,
                     { onChange { it.copy(letters = PieceLetters.ENGLISH) } },
                     { Text(stringResource(R.string.settings_notation_english)) })
             }

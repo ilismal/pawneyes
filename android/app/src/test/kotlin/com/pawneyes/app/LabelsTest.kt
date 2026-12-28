@@ -15,6 +15,18 @@ class LabelsTest {
         assertEquals("Kubbel", Labels.book("Kubbel"))
         assertEquals("", Labels.book("Diagrama 48"))
         assertEquals("1001 combinaciones", Labels.book("1001 combinaciones, ejercicio 7"))
+        assertEquals("Ajedrez en Viej", Labels.book("Ajedrez en Viej 7"))  // «ej» solo si es una palabra
+    }
+
+    @Test
+    fun bookDropsThePositionInEnglishToo() {
+        assertEquals("Kubbel", Labels.book("Kubbel, diagram 48"))
+        assertEquals("Capablanca", Labels.book("Capablanca, page 37"))
+        assertEquals("Capablanca", Labels.book("Capablanca, p. 37"))
+        assertEquals("My System", Labels.book("My System, no. 12"))
+        assertEquals("1001 Combinations", Labels.book("1001 Combinations, exercise 7"))
+        assertEquals("Reinfeld", Labels.book("Reinfeld fig. 3"))
+        assertEquals("", Labels.book("Diagram 48"))
     }
 
     private fun entry(label: String, at: Long, moves: List<String> = emptyList()) =

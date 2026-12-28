@@ -171,7 +171,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
                 throw e  // deshacer o salir: ya lo gestiona stopThinking()
             } catch (e: Exception) {
                 Log.e("Pawneyes", "error del rival", e)
-                error = e.message ?: e.javaClass.simpleName
+                error = getApplication<Application>().errorText(e)
                 thinking = false
             }
         }

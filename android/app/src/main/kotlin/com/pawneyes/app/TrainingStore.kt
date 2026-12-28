@@ -45,11 +45,10 @@ class TrainingStore(private val dir: File, private val exportDir: File) {
         return name
     }
 
-    /** ZIP con todas las fotos y .fen guardados, listo para compartir. */
-    fun exportZip(): File {
+    /** ZIP con todas las fotos y .fen guardados, listo para compartir; `name`, en el idioma de la app. */
+    fun exportZip(name: String): File {
         deleteExports()
-        val zip = File(exportDir, EXPORT_PREFIX +
-            SimpleDateFormat("yyyyMMdd", Locale.ROOT).format(Date()) + ".zip")
+        val zip = File(exportDir, "$name-" + SimpleDateFormat("yyyyMMdd", Locale.ROOT).format(Date()) + ".zip")
         ZipOutputStream(zip.outputStream()).use { out ->
             dir.listFiles()?.sortedBy { it.name }?.forEach { f ->
                 out.putNextEntry(ZipEntry(f.name))
@@ -77,7 +76,8 @@ class TrainingStore(private val dir: File, private val exportDir: File) {
     }
 
     companion object {
-        private const val EXPORT_PREFIX = "pawneyes-entrenamiento-"
+        /** Con el nombre en cualquier idioma: en esa carpeta no hay otros ZIP. */
+        private const val EXPORT_PREFIX = "pawneyes-"
         const val EXPORT_TTL_MS = 60 * 60 * 1000L
     }
 }

@@ -1,0 +1,72 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="side_white">Blancas</string>
+    <string name="side_black">Negras</string>
+    <string name="side_to_move">Turno</string>
+    <string name="castling">Enroques</string>
+    <string name="castling_white_kingside">O-O blancas</string>
+    <string name="castling_white_queenside">O-O-O blancas</string>
+    <string name="castling_black_kingside">O-O negras</string>
+    <string name="castling_black_queenside">O-O-O negras</string>
+    <string name="eraser">Borrar casilla</string>
+    <string name="editor_hint">Toca una casilla vacía para poner la pieza elegida. Toca una pieza y luego su destino para moverla (o arrástrala); mantén pulsada una casilla para cambiar lo que hay.</string>
+    <string name="action_flip">Girar</string>
+    <string name="action_clear">Vaciar</string>
+    <string name="action_start">Inicial</string>
+    <string name="action_undo">Deshacer</string>
+    <string name="promotion_title">Coronar en…</string>
+    <string name="promotion_cancel">Cancelar</string>
+    <string name="fen_label">FEN</string>
+    <string name="fen_load">Cargar</string>
+    <string name="fen_invalid">FEN no válido: %1$s</string>
+    <string name="fen_field_count">está vacío o tiene demasiados campos</string>
+    <string name="fen_side">el turno debe ser «w» o «b»</string>
+    <string name="fen_en_passant">casilla de captura al paso no válida: %1$s</string>
+    <string name="fen_halfmove">contador de medias jugadas no válido</string>
+    <string name="fen_move_number">número de jugada no válido</string>
+    <string name="fen_rows">la colocación debe tener 8 filas</string>
+    <string name="fen_piece">pieza desconocida: «%1$s»</string>
+    <string name="fen_row_length">la fila %1$d no tiene 8 casillas</string>
+    <string name="fen_castling">enroque no válido: «%1$s»</string>
+    <string name="fen_castling_repeated">enroque repetido</string>
+    <string name="copy_fen">Copiar FEN</string>
+    <string name="open_lichess">Abrir en Lichess</string>
+    <string name="position_ok">Posición válida</string>
+    <plurals name="issue_kings">
+        <item quantity="one">%1$s: %2$d rey (tiene que haber 1)</item>
+        <item quantity="other">%1$s: %2$d reyes (tiene que haber 1)</item>
+    </plurals>
+    <string name="issue_pawn_back_rank">Peón en %1$s: no puede haber peones en la 1ª ni en la 8ª fila</string>
+    <plurals name="issue_too_many_pawns">
+        <item quantity="one">%1$s: %2$d peón (máximo 8)</item>
+        <item quantity="other">%1$s: %2$d peones (máximo 8)</item>
+    </plurals>
+    <plurals name="issue_too_many_pieces">
+        <item quantity="one">%1$s: %2$d pieza (máximo 16)</item>
+        <item quantity="other">%1$s: %2$d piezas (máximo 16)</item>
+    </plurals>
+    <string name="issue_opponent_in_check">%1$s están en jaque pero no les toca mover</string>
+    <string name="issue_castling">Enroque %1$s sin el rey o la torre en su casilla inicial</string>
+    <string name="issue_en_passant">La captura al paso en %1$s no es posible</string>
+    <string name="alternatives_title">Casilla %1$s</string>
+    <string name="alternatives_hint">El escáner no estaba seguro. Primero lo que ha leído y después sus otras opciones, de más a menos probable:</string>
+    <string name="alternatives_current">%1$s (la leída, %2$d %%)</string>
+    <string name="alternatives_current_ruled">%1$s (la leída, %2$d %%: las reglas descartaron otra más probable)</string>
+    <string name="alternatives_option">%1$s (%2$d %%)</string>
+    <string name="alternatives_other">Otra…</string>
+    <string name="alternatives_keep">Dejarla como está</string>
+    <string name="alternatives_cancel">Cancelar</string>
+    <string name="piece_empty">Vacía</string>
+    <string name="piece_wk">Rey blanco</string>
+    <string name="piece_wq">Dama blanca</string>
+    <string name="piece_wr">Torre blanca</string>
+    <string name="piece_wb">Alfil blanco</string>
+    <string name="piece_wn">Caballo blanco</string>
+    <string name="piece_wp">Peón blanco</string>
+    <string name="piece_bk">Rey negro</string>
+    <string name="piece_bq">Dama negra</string>
+    <string name="piece_br">Torre negra</string>
+    <string name="piece_bb">Alfil negro</string>
+    <string name="piece_bn">Caballo negro</string>
+    <string name="piece_bp">Peón negro</string>
+</resources>

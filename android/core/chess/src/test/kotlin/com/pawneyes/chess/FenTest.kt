@@ -60,6 +60,17 @@ class FenTest {
         ).forEach { fen -> assertThrows(FenException::class.java) { Position.fromFen(fen) } }
     }
 
+    @Test
+    fun errorsSayWhatIsWrong() {
+        fun problem(fen: String) = assertThrows(FenException::class.java) { Position.fromFen(fen) }.problem
+        assertEquals(FenProblem.RowCount, problem("8/8/8/8/8/8/8"))
+        assertEquals(FenProblem.RowLength(1), problem("8/8/8/8/8/8/8/7"))
+        assertEquals(FenProblem.UnknownPiece('x'), problem("8/8/8/8/8/8/8/7x"))
+        assertEquals(FenProblem.SideToMove, problem("8/8/8/8/8/8/8/8 x"))
+        assertEquals(FenProblem.CastlingRight('z'), problem("8/8/8/8/8/8/8/8 w z"))
+        assertEquals(FenProblem.EnPassant("e4"), problem("8/8/8/8/8/8/8/8 w - e4"))
+    }
+
     /**
      * Las posiciones de los fixtures (generadas en Python) se leen y reescriben igual.
      * Siempre están los públicos (sintéticos); los privados, solo si existen en local.

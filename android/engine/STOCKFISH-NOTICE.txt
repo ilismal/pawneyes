@@ -5,3 +5,13 @@ NNUE_EMBEDDING_OFF y alineado a 16 KB; ver engine/build.gradle.kts). La red neur
 nn-5af11540bbfe.nnue es la de Stockfish 16 y se incluye aparte.
 Licencia GPLv3: ver STOCKFISH-LICENSE.txt. Si se distribuye la app, hay que cumplirla
 (ofrecer el código fuente de Stockfish y mantener este aviso).
+
+---
+
+Stockfish 16 (https://stockfishchess.org), compiled from the official source code
+(https://github.com/official-stockfish/Stockfish/tree/sf_16) with the Android NDK, with no
+changes to the code: only build options (generic arm64, NNUE_EMBEDDING_OFF and 16 KB
+alignment; see engine/build.gradle.kts). The neural network nn-5af11540bbfe.nnue is the
+one from Stockfish 16 and is included separately.
+GPLv3 licence: see STOCKFISH-LICENSE.txt. If the app is distributed, it must be complied
+with (offering the Stockfish source code and keeping this notice).

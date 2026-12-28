@@ -30,7 +30,6 @@ import com.pawneyes.chess.play
 import com.pawneyes.chess.toSan
 import com.pawneyes.engine.Grade
 import java.time.LocalDate
-import java.util.Locale
 
 private fun gradeText(grade: Grade): Int = when (grade) {
     Grade.BEST -> R.string.exercise_best
@@ -125,7 +124,7 @@ fun ExerciseScreen(
                             v.missedMate -> Text(stringResource(R.string.exercise_missed_mate))
                             v.allowsMate -> Text(stringResource(R.string.exercise_allows_mate))
                             v.grade != Grade.BEST && v.loss < 10_000 ->
-                                Text(stringResource(R.string.exercise_loss, String.format(Locale.forLanguageTag("es"), "%.2f", v.loss / 100.0)))
+                                Text(stringResource(R.string.exercise_loss, String.format(textLocale(), "%.2f", v.loss / 100.0)))
                         }
                     }
                 }

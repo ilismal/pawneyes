@@ -132,7 +132,7 @@ class ScanViewModel(app: Application) : AndroidViewModel(app) {
                 throw e  // hay otro escaneo en marcha: el estado ya es suyo
             } catch (e: Exception) {
                 Log.e("Pawneyes", "error al escanear", e)
-                ScanState.Failed(e.message ?: e.javaClass.simpleName)
+                ScanState.Failed(getApplication<Application>().errorText(e))
             }
         }
     }
@@ -393,7 +393,9 @@ class ScanViewModel(app: Application) : AndroidViewModel(app) {
         return result
     }
 
-    suspend fun exportTraining(): java.io.File = withContext(Dispatchers.IO) { training.exportZip() }
+    suspend fun exportTraining(): java.io.File = withContext(Dispatchers.IO) {
+        training.exportZip(getApplication<Application>().getString(R.string.training_export_file))
+    }
 
     fun clearTraining() {
         training.clear()

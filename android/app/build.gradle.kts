@@ -31,6 +31,9 @@ android {
             keyPassword = keystore.getProperty("keyPassword")
         }
     }
+    // Sin esto, las librerías de Android aportan decenas de idiomas y el sistema cree que la app los
+    // tiene: con el móvil en francés y español elegiría francés, y los textos saldrían en inglés (#48).
+    androidResources { localeFilters += listOf("en", "es") }
     buildFeatures { resValues = true }  // app_name distinto para la versión de depuración
     buildTypes {
         debug {

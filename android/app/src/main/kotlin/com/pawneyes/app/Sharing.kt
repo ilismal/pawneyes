@@ -44,7 +44,7 @@ object Sharing {
         context.startActivity(Intent.createChooser(send, context.getString(R.string.training_export_title)))
     }
 
-    /** Solo hay un `tablero.png`: si se deja una imagen a medias y se pide otra, no se mezclan. */
+    /** Siempre se escribe el mismo archivo: si se deja una imagen a medias y se pide otra, no se mezclan. */
     private val writing = Mutex()
 
     /** La imagen se genera en segundo plano (#61); el menú de compartir se abre cuando está lista. */
@@ -60,7 +60,7 @@ object Sharing {
             writing.withLock {
                 val dir = File(context.cacheDir, "shared").apply { mkdirs() }
                 val bitmap = BoardImage.render(context, position, flipped, arrows, highlighted, style)
-                File(dir, "tablero.png").also { f ->
+                File(dir, context.getString(R.string.share_image_file)).also { f ->
                     f.outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
                 }
             }

@@ -29,17 +29,22 @@ object BookLine {
         data class Ambiguous(val candidates: List<String>) : Reason
     }
 
-    /** Las jugadas de `text` desde `start`; para en la primera que no entienda. */
-    fun parse(start: Position, text: String): Result {
+    /**
+     * Las jugadas de `text` desde `start`; para en la primera que no entienda. `letters`: las de
+     * las jugadas que se muestran si una es ambigua; el texto puede venir con cualquiera.
+     */
+    fun parse(start: Position, text: String, letters: PieceLetters = PieceLetters.SPANISH): Result {
         val moves = mutableListOf<Move>()
         var p = start
-        for ((i, token) in tokens(text).withIndex()) {
-            val found = candidates(p, token)
+        val tokens = tokens(text)
+        val written = writtenIn(tokens)
+        for ((i, token) in tokens.withIndex()) {
+            val found = candidates(p, token, written)
             val move = when {
                 found == null -> return Result.Error(i, token, Reason.Unknown, moves)
                 found.isEmpty() -> return Result.Error(i, token, Reason.Illegal, moves)
                 found.size > 1 -> return Result.Error(i, token,
-                    Reason.Ambiguous(found.map { p.toSan(it) }.sorted()), moves)
+                    Reason.Ambiguous(found.map { p.toSan(it, letters) }.sorted()), moves)
                 else -> found.single()
             }
             moves += move
@@ -48,7 +53,7 @@ object BookLine {
         return Result.Ok(moves)
     }
 
-    private val ANNOTATIONS = Regex("""(?i)\b(?:a\.?\s?p\.?|al paso|e\.?\s?p\.?|jaque mate|jaque|mate)(?=\s|,|$)|[!?+#]""")
+    private val ANNOTATIONS = Regex("""(?i)\b(?:a\.?\s?p\.?|al paso|e\.?\s?p\.?|en passant|jaque mate|jaque|checkmate|check|ch\.?|mate)(?=\s|,|$)|[!?+#]""")
     private val NUMBER = Regex("""^\d+\.+""")
 
     /** Las jugadas de un texto, sin números, puntos suspensivos ni comentarios de jugada. */
@@ -59,11 +64,28 @@ object BookLine {
             .filter { it.isNotEmpty() && !Regex("""^\.+$""").matches(it) && !Regex("""^\d+$""").matches(it) }
     }
 
-    /** null si no se entiende; si no, las jugadas legales que encajan. */
-    fun candidates(p: Position, token: String): List<Move>? {
+    /**
+     * Las letras con las que está escrito el texto, si alguna lo delata: D, T, C y A solo son
+     * piezas en español, y K, Q, B y N, en inglés. La R vale en los dos (rey o torre, *rook*).
+     */
+    private fun writtenIn(tokens: List<String>): PieceLetters? {
+        val spanish = tokens.any { t -> t.any { it in "DTCA" } }
+        val english = tokens.any { t -> t.any { it in "KQBN" } }
+        return when {
+            spanish == english -> null
+            spanish -> PieceLetters.SPANISH
+            else -> PieceLetters.ENGLISH
+        }
+    }
+
+    /**
+     * null si no se entiende; si no, las jugadas legales que encajan. `written`: las letras del
+     * resto del texto, si se saben, para decidir si «Rf1» es del rey o de la torre.
+     */
+    fun candidates(p: Position, token: String, written: PieceLetters? = null): List<Move>? {
         castling(p, token)?.let { return it }
         descriptive(p, token)?.let { return it }
-        return algebraic(p, token)
+        return algebraic(p, token, written)
     }
 
     // ---------- Enroques ----------
@@ -163,7 +185,7 @@ object BookLine {
     private fun norm(san: String) = san.replace(Regex("""[+#!?=]"""), "").replace('×', 'x').replace(':', 'x')
         .replace('0', 'O')
 
-    private fun algebraic(p: Position, token: String): List<Move>? {
+    private fun algebraic(p: Position, token: String, written: PieceLetters?): List<Move>? {
         val t = norm(token)
         if (t.isEmpty()) return null
         // Escribir la notación de una jugada es caro (mira las demás legales y si da mate): solo la
@@ -172,6 +194,9 @@ object BookLine {
         val found = p.legalMoves().filter { mv ->
             (castling || Square.name(mv.to) in t) &&
                 PieceLetters.entries.any { letters -> norm(p.toSan(mv, letters)) == t }
+        }
+        if (found.size > 1 && written != null) {
+            return found.filter { norm(p.toSan(it, written)) == t }.ifEmpty { found }
         }
         if (found.isNotEmpty()) return found
         // Parece algebraica (acaba en casilla), pero no es legal aquí.

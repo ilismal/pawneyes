@@ -113,7 +113,7 @@ class AnalysisViewModel(app: Application) : AndroidViewModel(app) {
                         else ensureEngine().analyze(p, lines = lines, depth = depth)
                     } catch (e: Exception) {
                         Log.e("Pawneyes", "error del motor", e)
-                        error = e.message ?: e.javaClass.simpleName
+                        error = getApplication<Application>().errorText(e)
                     }
                 }
         }
@@ -175,7 +175,7 @@ class AnalysisViewModel(app: Application) : AndroidViewModel(app) {
             } catch (e: Exception) {
                 if (e is kotlinx.coroutines.CancellationException) throw e
                 Log.e("Pawneyes", "error en el ejercicio", e)
-                error = e.message ?: e.javaClass.simpleName
+                error = getApplication<Application>().errorText(e)
             }
         }
     }
@@ -213,7 +213,7 @@ class AnalysisViewModel(app: Application) : AndroidViewModel(app) {
             } catch (e: Exception) {
                 if (e is kotlinx.coroutines.CancellationException) throw e
                 Log.e("Pawneyes", "error al comprobar la jugada", e)
-                error = e.message ?: e.javaClass.simpleName
+                error = getApplication<Application>().errorText(e)
             }
         }
     }

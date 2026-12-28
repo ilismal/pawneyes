@@ -124,7 +124,7 @@ class StockfishEngine private constructor(
         withTimeoutOrNull(10_000) {
             // Descarta cualquier otra respuesta hasta la esperada.
             while (handshake.receive() != reply) continue
-        } ?: error("Stockfish no responde («$reply»)")
+        } ?: throw EngineException(EngineException.Reason.NO_ANSWER, "esperaba «$reply»")
     }
 
     private suspend fun configure(threads: Int, hashMb: Int, lines: Int, net: File) = withContext(Dispatchers.IO) {
@@ -213,7 +213,7 @@ class StockfishEngine private constructor(
                     withTimeoutOrNull(3_000) { bestmoves.receive() }
                 }
                 throw e
-            } ?: error("Stockfish no ha respondido con una jugada")
+            } ?: throw EngineException(EngineException.Reason.NO_ANSWER, "sin jugada")
             Move.fromUci(reply)
         }
     }
@@ -258,7 +258,7 @@ class StockfishEngine private constructor(
                 dir.listFiles()?.filter { it.name.endsWith(".nnue") }?.forEach { it.delete() }  // redes de versiones anteriores
                 val tmp = File(dir, "$name.tmp")
                 context.assets.open(name).use { input -> tmp.outputStream().use { input.copyTo(it) } }
-                check(tmp.renameTo(file)) { "no se pudo guardar la red de Stockfish" }
+                if (!tmp.renameTo(file)) throw EngineException(EngineException.Reason.STORAGE, name)
                 marker.writeText(installed)
             }
             return file
@@ -266,7 +266,7 @@ class StockfishEngine private constructor(
 
         suspend fun start(context: Context, lines: Int = 3, maxDepth: Int = DEFAULT_DEPTH): StockfishEngine {
             val exe = binary(context)
-            check(exe.canExecute()) { "Stockfish no está disponible en este dispositivo" }
+            if (!exe.canExecute()) throw EngineException(EngineException.Reason.UNAVAILABLE, exe.path)
             val net = withContext(Dispatchers.IO) { network(context) }
             val process = withContext(Dispatchers.IO) {
                 ProcessBuilder(exe.path).redirectErrorStream(true).start()
