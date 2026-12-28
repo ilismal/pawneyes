@@ -1,3 +1,8 @@
+<p align="right">
+  <img src="docs/bandera-es.svg" alt="" width="18" height="13"> <strong>Español</strong> ·
+  <a href="SECURITY.en.md"><img src="docs/bandera-en.svg" alt="" width="18" height="13"> English</a>
+</p>
+
 # Seguridad
 
 ## Cómo avisar de un fallo

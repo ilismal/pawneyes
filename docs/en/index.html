@@ -1,0 +1,375 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pawneyes</title>
+<meta name="description" content="Android app that scans chess diagrams from books with your phone, turns them into an editable position and analyses them with Stockfish. A hobby project, free software (GPLv3).">
+<meta property="og:title" content="Pawneyes">
+<meta property="og:description" content="Scan a chess diagram from a book with your phone, turn it into an editable position and analyse it with Stockfish.">
+<meta property="og:image" content="https://ilismal.github.io/pawneyes/icon.png">
+<meta property="og:type" content="website">
+<meta name="theme-color" content="#2a1d14">
+<link rel="icon" href="../icon.png">
+<!-- La misma página en español, ../index.html: un cambio aquí va también allí. -->
+<link rel="alternate" hreflang="es" href="https://ilismal.github.io/pawneyes/">
+<link rel="alternate" hreflang="en" href="https://ilismal.github.io/pawneyes/en/">
+<link rel="alternate" hreflang="x-default" href="https://ilismal.github.io/pawneyes/en/">
+<style>
+  :root {
+    --light: #f0d9b5;
+    --dark: #b58863;
+    --wood: #2a1d14;
+    --wood-2: #3d2a1c;
+    --bg: #fbf7f1;
+    --surface: #ffffff;
+    --text: #2b2118;
+    --muted: #6d5d4e;
+    --accent: #9a6435;
+    --accent-text: #ffffff;
+    --border: #eadfcf;
+    --shadow: 0 18px 40px rgba(60, 35, 15, .14);
+    --serif: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #15110d;
+      --surface: #201a14;
+      --text: #f2eadf;
+      --muted: #bba993;
+      --accent: #e0a96f;
+      --accent-text: #1b140d;
+      --border: #382d23;
+      --shadow: 0 18px 40px rgba(0, 0, 0, .45);
+    }
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text);
+    font: 17px/1.6 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  a { color: var(--accent); }
+  img { max-width: 100%; }
+  .wrap { max-width: 1120px; margin: 0 auto; padding: 0 20px; }
+  h1, h2, h3 { font-family: var(--serif); letter-spacing: -.01em; line-height: 1.15; }
+  h2 { font-size: clamp(1.8rem, 4vw, 2.4rem); margin: 0 0 10px; }
+  .lead { color: var(--muted); font-size: 1.08rem; margin: 0 0 32px; max-width: 680px; }
+  section { padding: 72px 0; }
+
+  /* ---------- Cabecera ---------- */
+  .hero {
+    position: relative; overflow: hidden; color: #f6ecdf;
+    background:
+      radial-gradient(ellipse at 75% 40%, rgba(224, 169, 111, .22), transparent 60%),
+      linear-gradient(160deg, var(--wood) 0%, var(--wood-2) 100%);
+  }
+  .hero::before {
+    /* Tablero muy tenue de fondo. */
+    content: ""; position: absolute; inset: 0; opacity: .045;
+    background: conic-gradient(#fff 25%, transparent 0 50%, #fff 0 75%, transparent 0) 0 0 / 64px 64px;
+    -webkit-mask-image: linear-gradient(to bottom, #000 30%, transparent 100%);
+            mask-image: linear-gradient(to bottom, #000 30%, transparent 100%);
+  }
+  .hero .wrap {
+    position: relative; display: grid; grid-template-columns: 1.05fr 1fr; gap: 40px;
+    align-items: center; padding-top: 72px; padding-bottom: 72px;
+  }
+  .idiomas { position: absolute; top: 16px; right: 20px; z-index: 3; display: flex; gap: 6px; font-size: .88rem; }
+  .idiomas a {
+    display: flex; align-items: center; gap: 7px; padding: 6px 11px; border-radius: 999px;
+    border: 1px solid transparent; color: #e3d3bf; text-decoration: none;
+  }
+  .idiomas a:hover { color: #fff; }
+  .idiomas a[aria-current] { border-color: rgba(246, 236, 223, .35); background: rgba(255, 255, 255, .07); color: #f6ecdf; }
+  .idiomas img { border-radius: 2px; }
+  .brand { display: flex; align-items: center; gap: 14px; margin-bottom: 26px; }
+  .brand img { width: 52px; height: 52px; border-radius: 13px; box-shadow: 0 6px 18px rgba(0,0,0,.35); }
+  .brand span { font-weight: 600; letter-spacing: .02em; opacity: .9; }
+  .hero h1 { font-size: clamp(2.5rem, 5.6vw, 4rem); margin: 0 0 18px; }
+  .hero h1 em { font-style: italic; color: var(--light); }
+  .hero p.tagline { font-size: 1.18rem; color: #e3d3bf; margin: 0 0 30px; max-width: 520px; }
+  .buttons { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+  .btn {
+    display: inline-flex; align-items: center; gap: 8px; padding: 13px 24px; border-radius: 999px;
+    text-decoration: none; font-weight: 650; transition: transform .15s ease, box-shadow .15s ease;
+  }
+  .btn:hover { transform: translateY(-2px); }
+  .btn.primary { background: var(--light); color: var(--wood); box-shadow: 0 8px 22px rgba(0,0,0,.3); }
+  .btn.ghost { color: #f6ecdf; border: 1.5px solid rgba(246, 236, 223, .45); }
+  .badge img { height: 50px; display: block; }
+  .requirements { margin-top: 18px; font-size: .9rem; color: #cbb89f; }
+
+  /* Móviles en abanico */
+  .phones { position: relative; height: 560px; }
+  .phone {
+    position: absolute; top: 50%; left: 50%; width: 236px; aspect-ratio: 540 / 1200;
+    border-radius: 30px; border: 7px solid #0f0b08; background: #0f0b08; overflow: hidden;
+    box-shadow: 0 30px 60px rgba(0,0,0,.5);
+  }
+  .phone img { width: 100%; height: 100%; display: block; object-fit: cover; }
+  .phone.back-left { transform: translate(-112%, -47%) rotate(-9deg) scale(.86); opacity: .92; }
+  .phone.back-right { transform: translate(12%, -47%) rotate(9deg) scale(.86); opacity: .92; }
+  .phone.front { transform: translate(-50%, -50%); z-index: 2; }
+
+  /* ---------- Cifras ---------- */
+  .stats { margin-top: -38px; position: relative; z-index: 3; }
+  .stats .grid {
+    display: grid; grid-template-columns: repeat(4, 1fr); gap: 0;
+    background: var(--surface); border: 1px solid var(--border); border-radius: 20px; box-shadow: var(--shadow);
+    overflow: hidden;
+  }
+  .stat { padding: 22px 22px 20px; border-left: 1px solid var(--border); }
+  .stat:first-child { border-left: 0; }
+  .stat b { display: block; font-family: var(--serif); font-size: 2.1rem; line-height: 1.1; color: var(--accent); }
+  .stat span { font-size: .9rem; color: var(--muted); }
+
+  .note {
+    display: flex; gap: 16px; align-items: flex-start; margin: 40px auto 0; max-width: 820px;
+    background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 18px 22px;
+    font-size: .96rem;
+  }
+  .note .piece { width: 44px; height: 44px; flex: none; }
+  .note p { margin: 0; }
+
+  /* ---------- De la foto a la posición ---------- */
+  .steps { display: grid; grid-template-columns: 1fr auto 1fr auto 1fr; gap: 18px; align-items: start; }
+  .step { text-align: center; }
+  .step .frame {
+    aspect-ratio: 1; border-radius: 18px; overflow: hidden; background: var(--surface);
+    border: 1px solid var(--border); box-shadow: var(--shadow);
+  }
+  .step .frame img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .step h3 { font-size: 1.2rem; margin: 18px 0 6px; }
+  .step p { margin: 0; color: var(--muted); font-size: .95rem; }
+  .step .num {
+    display: inline-grid; place-items: center; width: 30px; height: 30px; border-radius: 7px; margin-right: 8px;
+    background: var(--dark); color: #fff; font: 700 .95rem/1 system-ui, sans-serif; vertical-align: 2px;
+  }
+  .arrow { align-self: center; margin-top: -60px; font-size: 2rem; color: var(--dark); }
+  .footnote { margin-top: 34px; color: var(--muted); font-size: .95rem; text-align: center; }
+
+  /* ---------- Funciones ---------- */
+  .alt { background: linear-gradient(180deg, transparent, rgba(181, 136, 99, .08) 18%, rgba(181, 136, 99, .08) 82%, transparent); }
+  .features { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
+  .feature {
+    background: var(--surface); border: 1px solid var(--border); border-radius: 18px; padding: 22px;
+    transition: transform .15s ease, box-shadow .15s ease;
+  }
+  .feature:hover { transform: translateY(-3px); box-shadow: var(--shadow); }
+  .icon {
+    width: 56px; height: 56px; border-radius: 14px; display: grid; place-items: center; margin-bottom: 14px;
+    background: linear-gradient(135deg, var(--light), var(--dark));
+    box-shadow: inset 0 -2px 0 rgba(0,0,0,.12);
+  }
+  .icon img { width: 42px; height: 42px; filter: drop-shadow(0 2px 2px rgba(0,0,0,.25)); }
+  .feature h3 { margin: 0 0 6px; font-size: 1.18rem; }
+  .feature p { margin: 0; color: var(--muted); font-size: .95rem; }
+
+  /* ---------- Galería ---------- */
+  .gallery {
+    display: grid; grid-template-columns: repeat(3, 1fr); gap: 34px 40px;
+    max-width: 820px; margin: 0 auto; padding: 10px 4px 0;
+  }
+  .gallery figure { margin: 0; scroll-snap-align: start; text-align: center; }
+  .gallery .phone { position: static; transform: none; width: 100%; box-shadow: var(--shadow); }
+  .gallery figcaption { margin-top: 12px; font-size: .92rem; color: var(--muted); }
+
+  /* ---------- Privacidad ---------- */
+  .dark-band { background: linear-gradient(160deg, var(--wood), var(--wood-2)); color: #f2e6d7; }
+  .dark-band .lead { color: #d1bfa8; }
+  .privacy { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
+  .privacy div {
+    border: 1px solid rgba(240, 217, 181, .18); border-radius: 18px; padding: 22px; background: rgba(255,255,255,.03);
+  }
+  .privacy h3 { margin: 0 0 6px; font-size: 1.15rem; color: var(--light); }
+  .privacy p { margin: 0; color: #d1bfa8; font-size: .95rem; }
+
+  /* ---------- Final ---------- */
+  .cta { text-align: center; }
+  .cta .buttons { justify-content: center; }
+  .cta .btn.primary { background: var(--accent); color: var(--accent-text); }
+  .cta .btn.ghost { color: var(--accent); border-color: var(--accent); }
+  footer { border-top: 1px solid var(--border); padding: 28px 0 44px; color: var(--muted); font-size: .88rem; }
+  footer p { margin: 6px 0; }
+  .board-strip { height: 10px; background: repeating-linear-gradient(90deg, var(--light) 0 10px, var(--dark) 10px 20px); }
+
+  @media (max-width: 900px) {
+    .hero .wrap { grid-template-columns: 1fr; text-align: center; padding-top: 76px; }
+    .brand, .buttons { justify-content: center; }
+    .hero p.tagline { margin-left: auto; margin-right: auto; }
+    .phones { height: 430px; }
+    .phone { width: 180px; border-radius: 24px; border-width: 6px; }
+    .stats .grid { grid-template-columns: repeat(2, 1fr); }
+    .stat:nth-child(3) { border-left: 0; }
+    .stat:nth-child(n+3) { border-top: 1px solid var(--border); }
+    .features, .privacy { grid-template-columns: 1fr 1fr; }
+    .steps { grid-template-columns: 1fr; gap: 8px; }
+    .arrow { transform: rotate(90deg); margin: 0 auto; }
+    .step .frame { max-width: 340px; margin: 0 auto; }
+    .gallery {
+      grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: 40%; gap: 20px;
+      overflow-x: auto; scroll-snap-type: x mandatory; max-width: none; padding-bottom: 22px;
+    }
+  }
+  @media (max-width: 560px) {
+    section { padding: 56px 0; }
+    .features, .privacy { grid-template-columns: 1fr; }
+    .phones { height: 360px; }
+    .phone { width: 150px; border-radius: 20px; border-width: 5px; }
+    .gallery { grid-auto-columns: 62%; }
+    .stat b { font-size: 1.7rem; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    html { scroll-behavior: auto; }
+    .btn, .feature { transition: none; }
+  }
+</style>
+</head>
+<body>
+
+<header class="hero">
+  <nav class="idiomas" aria-label="Language">
+    <a href="../" lang="es" hreflang="es"><img src="../bandera-es.svg" alt="" width="20" height="14">Español</a>
+    <a href="./" lang="en" hreflang="en" aria-current="page"><img src="../bandera-en.svg" alt="" width="20" height="14">English</a>
+  </nav>
+  <div class="wrap">
+    <div>
+      <div class="brand"><img src="../icon.png" alt="" width="52" height="52"><span>Pawneyes · free software for Android</span></div>
+      <h1>From the <em>book</em> to the board, with a photo</h1>
+      <p class="tagline">Scan a chess diagram with your phone, correct it if needed and analyse it with Stockfish, solve it as an exercise or play the position.</p>
+      <div class="buttons">
+        <a class="btn primary" href="https://github.com/ilismal/pawneyes/releases/latest">↓ Download the APK</a>
+        <a class="badge" href="https://apps.obtainium.imranr.dev/redirect?r=obtainium://add/https://github.com/ilismal/pawneyes">
+          <img src="https://raw.githubusercontent.com/ImranR98/Obtainium/main/assets/graphics/badge_obtainium.png" alt="Get it on Obtainium">
+        </a>
+        <a class="btn ghost" href="https://github.com/ilismal/pawneyes">Source code</a>
+      </div>
+      <p class="requirements">Android 8.0 or later · ARM64 phone · free, no ads and open source (GPLv3)</p>
+    </div>
+    <div class="phones" aria-hidden="true">
+      <div class="phone back-left"><img src="screenshots/04-ejercicio.png" alt=""></div>
+      <div class="phone back-right"><img src="screenshots/06-partida.png" alt=""></div>
+      <div class="phone front"><img src="screenshots/01-escaneo-y-analisis.png" alt=""></div>
+    </div>
+  </div>
+</header>
+
+<div class="stats wrap">
+  <div class="grid">
+    <div class="stat"><b>99.3%</b><span>of squares read correctly in 11 photos of real books</span></div>
+    <div class="stat"><b>11</b><span>opponent levels: Stockfish and Maia, from 1100 to full strength</span></div>
+    <div class="stat"><b>65 MB</b><span>with Stockfish 16, Maia and the OCR inside</span></div>
+    <div class="stat"><b>0</b><span>Internet permissions: everything works offline</span></div>
+  </div>
+</div>
+
+<main>
+  <div class="wrap">
+    <div class="note">
+      <img class="piece" src="../img/piezas/bn.png" alt="" width="44" height="44">
+      <p><strong>It is a hobby project, made to learn</strong>: computer vision, a classifier trained with synthetic
+      data, Android with Compose and chess engines. It works reasonably well with the books I have tried it on, but it
+      isn’t meant to compete with anything. If what you want is to scan diagrams in earnest, you are better off with
+      <a href="https://chessvision.ai">chessvision.ai</a> or similar apps.</p>
+    </div>
+  </div>
+
+  <section aria-labelledby="how-it-works">
+    <div class="wrap">
+      <h2 id="how-it-works">From the photo to the position</h2>
+      <p class="lead">Three steps, all on the phone and offline.</p>
+      <div class="steps">
+        <div class="step">
+          <div class="frame"><img src="../img/paso-1-foto.jpg" alt="Photo of a diagram with the outline of the detected board" loading="lazy"></div>
+          <h3><span class="num">1</span>It finds the board</h3>
+          <p>OpenCV looks for the dark squares and their corners, even if the photo is tilted or in perspective.</p>
+        </div>
+        <div class="arrow" aria-hidden="true">→</div>
+        <div class="step">
+          <div class="frame"><img src="../img/paso-2-tablero.jpg" alt="Straightened board split into 64 squares" loading="lazy"></div>
+          <h3><span class="num">2</span>It reads every square</h3>
+          <p>It straightens the board, cuts it into 64 squares, and a small network trained on thousands of synthetic diagrams says which piece is on each one.</p>
+        </div>
+        <div class="arrow" aria-hidden="true">→</div>
+        <div class="step">
+          <div class="frame"><img src="../img/paso-3-posicion.jpg" alt="The position in the app with the arrow of the best move" loading="lazy"></div>
+          <h3><span class="num">3</span>It checks and analyses</h3>
+          <p>It corrects what is impossible, reads the side to move from the text on the page and leaves the position ready to edit, analyse or play.</p>
+        </div>
+      </div>
+      <p class="footnote">Everything is prototyped in Python first, and the Android app reproduces exactly the same result: there are tests that check it step by step on every change.</p>
+    </div>
+  </section>
+
+  <section class="alt" aria-labelledby="what-it-does">
+    <div class="wrap">
+      <h2 id="what-it-does">What you can do</h2>
+      <p class="lead">Made for studying with paper books: from the diagram to a position you can work with.</p>
+      <div class="features">
+        <div class="feature"><div class="icon" aria-hidden="true"><img src="../img/piezas/wp.png" alt="" width="40" height="40"></div><h3>Scan</h3><p>With the camera, which takes the photo by itself and has zoom and torch, or from the gallery. If the page has several diagrams, you choose which one. Doubtful squares are corrected with one tap, choosing among the scanner’s other options or any other piece.</p></div>
+        <div class="feature"><div class="icon" aria-hidden="true"><img src="../img/piezas/wb.png" alt="" width="40" height="40"></div><h3>Read the page</h3><p>The side to move, if the caption says so (“Black to move”) or it follows from the printed move, and whether the diagram is seen from Black’s side. It was built with Spanish books in mind and also understands the usual English captions.</p></div>
+        <div class="feature"><div class="icon" aria-hidden="true"><img src="../img/piezas/wr.png" alt="" width="40" height="40"></div><h3>Analyse</h3><p>Stockfish 16 with the three best lines, an arrow for the best move and a bar with the advantage next to the board. You step through them move by move, just like the ones from the book, which you can type in algebraic notation, or in the descriptive one if the book is Spanish.</p></div>
+        <div class="feature"><div class="icon" aria-hidden="true"><img src="../img/piezas/wq.png" alt="" width="40" height="40"></div><h3>Solve as an exercise</h3><p>Look for the best move without seeing the evaluation: the app tells you whether it is correct, an inaccuracy or a mistake, and how much you lose. If you get stuck, ask for a hint. The ones you fail come back when you review.</p></div>
+        <div class="feature"><div class="icon" aria-hidden="true"><img src="../img/piezas/wn.png" alt="" width="40" height="40"></div><h3>Play the position</h3><p>Against Stockfish, from 1350 Elo to full strength, or against <a href="https://maiachess.com">Maia</a>, which plays like a person rated 1100 to 1900. With a clock if you like (5+3, 10+5 or 15+10), and you can save the game to the history to go over it later. Pieces move by tapping or dragging.</p></div>
+        <div class="feature"><div class="icon" aria-hidden="true"><img src="../img/piezas/wk.png" alt="" width="40" height="40"></div><h3>Save and share</h3><p>A history of scans and games with book and page labels (if the caption says “Diagram 49”, it suggests one by itself), which you can take to another phone, and export to FEN, PGN, image or Lichess. Colours, pieces, notation, analysis and language (English or Spanish) to your taste. In landscape and on tablets, board and panel side by side.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <section aria-labelledby="screenshots">
+    <div class="wrap">
+      <h2 id="screenshots">What it looks like</h2>
+      <p class="lead">The scanner, the analysis, the doubtful squares, the exercises, the games, the moves from the book, the settings and the history.</p>
+      <div class="gallery">
+        <figure><div class="phone"><img src="screenshots/01-escaneo-y-analisis.png" alt="Scanned and analysed diagram, with the evaluation bar" width="540" height="1200"></div><figcaption>Scan and analysis</figcaption></figure>
+        <figure><div class="phone"><img src="screenshots/02-explorar-linea.png" alt="Stepping through a Stockfish line" width="540" height="1200"></div><figcaption>Stepping through the lines</figcaption></figure>
+        <figure><div class="phone"><img src="screenshots/03-casilla-dudosa.png" alt="Correcting a doubtful square with the scanner’s options" width="540" height="1200"></div><figcaption>Doubtful squares</figcaption></figure>
+        <figure><div class="phone"><img src="screenshots/04-ejercicio.png" alt="Exercise mode: correct move" width="540" height="1200"></div><figcaption>Exercise mode</figcaption></figure>
+        <figure><div class="phone"><img src="screenshots/05-jugar-eleccion.png" alt="Choosing side, opponent and clock to play" width="540" height="1200"></div><figcaption>Choosing opponent and clock</figcaption></figure>
+        <figure><div class="phone"><img src="screenshots/06-partida.png" alt="Game against Maia with a clock" width="540" height="1200"></div><figcaption>Game with a clock</figcaption></figure>
+        <figure><div class="phone"><img src="screenshots/07-varios-diagramas.png" alt="Choosing between the diagrams on a page" width="540" height="1200"></div><figcaption>Several diagrams</figcaption></figure>
+        <figure><div class="phone"><img src="screenshots/08-jugadas-del-libro.png" alt="Typing the moves from the book" width="540" height="1200"></div><figcaption>Moves from the book</figcaption></figure>
+        <figure><div class="phone"><img src="screenshots/09-ajustes.png" alt="Settings: colours, pieces and language" width="540" height="1200"></div><figcaption>Settings</figcaption></figure>
+        <figure><div class="phone"><img src="screenshots/10-historial.png" alt="History with labelled scans and a saved game" width="540" height="1200"></div><figcaption>History</figcaption></figure>
+      </div>
+    </div>
+  </section>
+
+  <section class="dark-band" aria-labelledby="privacy">
+    <div class="wrap">
+      <h2 id="privacy">Your books stay on your phone</h2>
+      <p class="lead">The photos are pages from your books. They don’t leave the device.</p>
+      <div class="privacy">
+        <div><h3>Offline</h3><p>The scanner, the OCR and the engines run on the phone. The app doesn’t even have permission to access the Internet: the only one it asks for is the camera. No accounts, ads or analytics.</p></div>
+        <div><h3>Nothing to the cloud</h3><p>It isn’t included in Google’s backups: the history and the scans stay on the device. To change phones, export the history to a ZIP and import it on the new one.</p></div>
+        <div><h3>Open source</h3><p>All the code is on GitHub under GPLv3, so you can review it or build it yourself.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="cta" aria-labelledby="try-it">
+    <div class="wrap">
+      <h2 id="try-it">Try it</h2>
+      <p class="lead" style="margin-left:auto;margin-right:auto">Obtainium notifies you of every new version. You can also download the APK by hand.</p>
+      <div class="buttons">
+        <a class="btn primary" href="https://github.com/ilismal/pawneyes/releases/latest">↓ Download the APK</a>
+        <a class="badge" href="https://apps.obtainium.imranr.dev/redirect?r=obtainium://add/https://github.com/ilismal/pawneyes">
+          <img src="https://raw.githubusercontent.com/ImranR98/Obtainium/main/assets/graphics/badge_obtainium.png" alt="Get it on Obtainium">
+        </a>
+        <a class="btn ghost" href="https://github.com/ilismal/pawneyes/issues">Ideas and bugs</a>
+      </div>
+    </div>
+  </section>
+</main>
+
+<div class="board-strip" aria-hidden="true"></div>
+<footer>
+  <div class="wrap">
+    <p><a href="https://github.com/ilismal/pawneyes">Pawneyes on GitHub</a> · <a href="https://github.com/ilismal/pawneyes/releases">Releases</a> · <a href="https://github.com/ilismal/pawneyes/blob/main/android/LICENSES.en.md">Licences</a></p>
+    <p>GPLv3 licence. It includes <a href="https://stockfishchess.org">Stockfish</a> and the <a href="https://github.com/CSSLab/maia-chess">Maia</a> networks (GPLv3), the <a href="https://github.com/LexLuengas/chessnut-pieces">chessnut</a> pieces by Alexis Luengas, cburnett and merida (GPLv2+) and fantasy (MIT), OpenCV, LiteRT and Tesseract (Apache 2.0).</p>
+  </div>
+</footer>
+</body>
+</html>

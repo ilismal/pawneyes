@@ -1,3 +1,8 @@
+<p align="right">
+  <img src="docs/bandera-es.svg" alt="" width="18" height="13"> <strong>Español</strong> ·
+  <a href="README.en.md"><img src="docs/bandera-en.svg" alt="" width="18" height="13"> English</a>
+</p>
+
 <p align="center">
   <img src="docs/icon.png" alt="Pawneyes" width="128">
 </p>
@@ -45,7 +50,7 @@
   &nbsp;
   <img src="docs/screenshots/08-jugadas-del-libro.png" alt="Jugadas del libro en notación descriptiva" width="260">
   &nbsp;
-  <img src="docs/screenshots/09-ajustes.png" alt="Ajustes: colores, piezas y notación" width="260">
+  <img src="docs/screenshots/09-ajustes.png" alt="Ajustes: colores, piezas e idioma" width="260">
 </p>
 <p align="center">
   <img src="docs/screenshots/10-historial.png" alt="Historial con escaneos etiquetados y una partida guardada" width="260">
@@ -88,7 +93,7 @@
   después jugada a jugada.
 - Copiar el FEN, abrir la posición en Lichess o compartirla como PGN o como imagen.
 - **Ajustes**: colores del tablero (madera, verde, azul u oscuro), cuatro juegos de piezas,
-  coordenadas, notación con letras españolas o inglesas, y líneas y profundidad del análisis.
+  coordenadas, idioma, notación con letras españolas o inglesas, y líneas y profundidad del análisis.
 - **Historial de escaneos**: cada escaneo se guarda (miniatura, posición con tus correcciones y
   fecha) y se puede etiquetar con el libro y la página, buscar y volver a abrir en el editor.
   Si el pie dice «Diagrama 49» o «Nº 49», propone la etiqueta sola con el libro de la última
@@ -101,6 +106,18 @@ En horizontal y en tablets, el tablero va a un lado y el panel al otro.
 
 Requiere Android 8.0 o superior en un móvil ARM64 (casi todos los actuales). La APK ocupa unos
 65 MB, más de la mitad por la red neuronal de Stockfish.
+
+## Idioma
+
+La app está en español y en inglés. Usa el que tu móvil prefiera de los dos; si no prefiere ninguno,
+inglés. Desde Android 13 se puede elegir otro solo para la app, en **Ajustes → Idioma** o en los
+ajustes del sistema.
+
+- Del idioma dependen también el formato de los números y las fechas y, mientras no elijas otras, las
+  letras de las piezas.
+- **El escáner está pensado para libros en español.** Leer el diagrama no depende del idioma; leer el
+  texto de alrededor, sí: entiende los pies habituales en inglés («White to move», «Diagram 49») y las
+  jugadas impresas, pero con ellos está mucho menos probado.
 
 ## Instalación
 
@@ -163,6 +180,9 @@ android/            App (Kotlin, Jetpack Compose)
 ml/                 Python: generador sintético, detector, entrenamiento, texto de la página y exportación
 fixtures-publicos/  Fixtures sintéticos para los tests de paridad Python/Android (y de Maia)
 ```
+
+Los textos de la app están en las carpetas `res/values` (inglés, el idioma por defecto) y
+`res/values-es` (español).
 
 ## Compilar
 
@@ -263,6 +283,10 @@ juegos de piezas con licencias libres (Apache 2.0, MIT, CC0). Los casos de las r
 orientación (`fixtures-publicos/caption.json`) salen de `uv run python -m caption.cases`. Para
 leer el texto en Python hace falta Tesseract instalado (`brew install tesseract`); el modelo de
 español está en `ml/models/tessdata/`.
+
+## Seguridad
+
+Para avisar de un fallo de seguridad en privado, ver [SECURITY.md](SECURITY.md).
 
 ## Licencia
 

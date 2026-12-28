@@ -11,6 +11,10 @@
 <meta property="og:type" content="website">
 <meta name="theme-color" content="#2a1d14">
 <link rel="icon" href="icon.png">
+<!-- La misma página en inglés, en/index.html: un cambio aquí va también allí. -->
+<link rel="alternate" hreflang="es" href="https://ilismal.github.io/pawneyes/">
+<link rel="alternate" hreflang="en" href="https://ilismal.github.io/pawneyes/en/">
+<link rel="alternate" hreflang="x-default" href="https://ilismal.github.io/pawneyes/en/">
 <style>
   :root {
     --light: #f0d9b5;
@@ -72,6 +76,14 @@
     position: relative; display: grid; grid-template-columns: 1.05fr 1fr; gap: 40px;
     align-items: center; padding-top: 72px; padding-bottom: 72px;
   }
+  .idiomas { position: absolute; top: 16px; right: 20px; z-index: 3; display: flex; gap: 6px; font-size: .88rem; }
+  .idiomas a {
+    display: flex; align-items: center; gap: 7px; padding: 6px 11px; border-radius: 999px;
+    border: 1px solid transparent; color: #e3d3bf; text-decoration: none;
+  }
+  .idiomas a:hover { color: #fff; }
+  .idiomas a[aria-current] { border-color: rgba(246, 236, 223, .35); background: rgba(255, 255, 255, .07); color: #f6ecdf; }
+  .idiomas img { border-radius: 2px; }
   .brand { display: flex; align-items: center; gap: 14px; margin-bottom: 26px; }
   .brand img { width: 52px; height: 52px; border-radius: 13px; box-shadow: 0 6px 18px rgba(0,0,0,.35); }
   .brand span { font-weight: 600; letter-spacing: .02em; opacity: .9; }
@@ -184,7 +196,7 @@
   .board-strip { height: 10px; background: repeating-linear-gradient(90deg, var(--light) 0 10px, var(--dark) 10px 20px); }
 
   @media (max-width: 900px) {
-    .hero .wrap { grid-template-columns: 1fr; text-align: center; padding-top: 48px; }
+    .hero .wrap { grid-template-columns: 1fr; text-align: center; padding-top: 76px; }
     .brand, .buttons { justify-content: center; }
     .hero p.tagline { margin-left: auto; margin-right: auto; }
     .phones { height: 430px; }
@@ -218,6 +230,10 @@
 <body>
 
 <header class="hero">
+  <nav class="idiomas" aria-label="Idioma">
+    <a href="./" lang="es" hreflang="es" aria-current="page"><img src="bandera-es.svg" alt="" width="20" height="14">Español</a>
+    <a href="en/" lang="en" hreflang="en"><img src="bandera-en.svg" alt="" width="20" height="14">English</a>
+  </nav>
   <div class="wrap">
     <div>
       <div class="brand"><img src="icon.png" alt="" width="52" height="52"><span>Pawneyes · app libre para Android</span></div>
@@ -297,7 +313,7 @@
         <div class="feature"><div class="icon" aria-hidden="true"><img src="img/piezas/wr.png" alt="" width="40" height="40"></div><h3>Analizar</h3><p>Stockfish 16 con las tres mejores líneas, con letras españolas o inglesas, una flecha para la mejor jugada y una barra con la ventaja junto al tablero. Se recorren jugada a jugada, igual que las del libro, que puedes escribir en descriptiva («P4R», «C3AR»).</p></div>
         <div class="feature"><div class="icon" aria-hidden="true"><img src="img/piezas/wq.png" alt="" width="40" height="40"></div><h3>Resolver como ejercicio</h3><p>Busca la mejor jugada sin ver la evaluación: la app te dice si es correcta, una imprecisión o un error, y cuánto pierdes. Si te atascas, pide una pista. Los que fallas vuelven a salir al repasar.</p></div>
         <div class="feature"><div class="icon" aria-hidden="true"><img src="img/piezas/wn.png" alt="" width="40" height="40"></div><h3>Jugar la posición</h3><p>Contra Stockfish, de 1350 de Elo a plena fuerza, o contra <a href="https://maiachess.com">Maia</a>, que juega como una persona de 1100 a 1900. Con reloj si quieres (5+3, 10+5 o 15+10), y la partida se guarda en el historial para repasarla. Las piezas se mueven tocando o arrastrando.</p></div>
-        <div class="feature"><div class="icon" aria-hidden="true"><img src="img/piezas/wk.png" alt="" width="40" height="40"></div><h3>Guardar y compartir</h3><p>Historial de escaneos y partidas con etiquetas de libro y página (si el pie dice «Diagrama 49», la propone sola), que te puedes llevar a otro móvil, y exportación a FEN, PGN, imagen o Lichess. Colores, piezas, notación y análisis a tu gusto. En horizontal y en tablets, tablero y panel lado a lado.</p></div>
+        <div class="feature"><div class="icon" aria-hidden="true"><img src="img/piezas/wk.png" alt="" width="40" height="40"></div><h3>Guardar y compartir</h3><p>Historial de escaneos y partidas con etiquetas de libro y página (si el pie dice «Diagrama 49», la propone sola), que te puedes llevar a otro móvil, y exportación a FEN, PGN, imagen o Lichess. Colores, piezas, notación, análisis e idioma (español o inglés) a tu gusto. En horizontal y en tablets, tablero y panel lado a lado.</p></div>
       </div>
     </div>
   </section>
@@ -315,7 +331,7 @@
         <figure><div class="phone"><img src="screenshots/06-partida.png" alt="Partida contra Maia con reloj" width="540" height="1200"></div><figcaption>Partida con reloj</figcaption></figure>
         <figure><div class="phone"><img src="screenshots/07-varios-diagramas.png" alt="Elegir entre los diagramas de una página" width="540" height="1200"></div><figcaption>Varios diagramas</figcaption></figure>
         <figure><div class="phone"><img src="screenshots/08-jugadas-del-libro.png" alt="Jugadas del libro en notación descriptiva" width="540" height="1200"></div><figcaption>Jugadas del libro</figcaption></figure>
-        <figure><div class="phone"><img src="screenshots/09-ajustes.png" alt="Ajustes: colores, piezas y notación" width="540" height="1200"></div><figcaption>Ajustes</figcaption></figure>
+        <figure><div class="phone"><img src="screenshots/09-ajustes.png" alt="Ajustes: colores, piezas e idioma" width="540" height="1200"></div><figcaption>Ajustes</figcaption></figure>
         <figure><div class="phone"><img src="screenshots/10-historial.png" alt="Historial con escaneos etiquetados y una partida guardada" width="540" height="1200"></div><figcaption>Historial</figcaption></figure>
       </div>
     </div>
