@@ -59,23 +59,25 @@ object PageText {
         return page
     }
 
-    /** Binariza con umbral local (sombras, papel amarillento) y, salvo `keepBoard`, borra el tablero. */
-    fun clean(page: Mat, keepBoard: Boolean = false): Mat {
-        val s = SQUARE
+    /** Binariza con umbral local (sombras, papel amarillento). Con [eraseBoard], es el `clean` de Python. */
+    fun binarize(page: Mat): Mat {
         val bw = Mat()
         Imgproc.adaptiveThreshold(page, bw, 255.0, Imgproc.ADAPTIVE_THRESH_GAUSSIAN_C, Imgproc.THRESH_BINARY,
-            2 * (s / 2) + 1, 15.0)
-        if (!keepBoard) {
-            val pad = s / 4
-            val ox = origin.x.toInt()
-            val oy = origin.y.toInt()
-            val x0 = maxOf(0, ox - pad)
-            val y0 = maxOf(0, oy - pad)
-            val board = bw.submat(Rect(x0, y0, ox + 8 * s + pad - x0, oy + 8 * s + pad - y0))
-            board.setTo(Scalar(255.0))
-            board.release()  // si no, sigue reteniendo la página entera
-        }
+            2 * (SQUARE / 2) + 1, 15.0)
         return bw
+    }
+
+    /** Borra el tablero de la página ya binarizada, en la propia imagen: deja solo el texto de alrededor. */
+    fun eraseBoard(bw: Mat) {
+        val s = SQUARE
+        val pad = s / 4
+        val ox = origin.x.toInt()
+        val oy = origin.y.toInt()
+        val x0 = maxOf(0, ox - pad)
+        val y0 = maxOf(0, oy - pad)
+        val board = bw.submat(Rect(x0, y0, ox + 8 * s + pad - x0, oy + 8 * s + pad - y0))
+        board.setTo(Scalar(255.0))
+        board.release()  // si no, sigue reteniendo la página entera
     }
 
     private fun crop(page: Mat, x0: Int, y0: Int, x1: Int, y1: Int): Mat {

@@ -77,21 +77,19 @@ class TextReader(dataPath: String) : AutoCloseable {
      * `gray`: foto en gris (cuanta más resolución, mejor se lee); `quad`: esquinas del
      * tablero en ella; `k`: giro de las piezas; `labels`: lectura tal como está impresa.
      */
-    fun read(gray: Mat, quad: DoubleArray, k: Int, labels: IntArray): TextContext {
-        val page = PageText.rectify(gray, quad, k)
-        val withBoard = PageText.clean(page, keepBoard = true)
-        val byCoords = Orientation.flippedByCoordinates(coordinates(withBoard))
-        withBoard.release()
+    fun read(gray: Mat, quad: DoubleArray, k: Int, labels: IntArray): TextContext = withMats {
+        val bw = keep(PageText.binarize(keep(PageText.rectify(gray, quad, k))))
+        // Las coordenadas se leen antes de borrar el tablero, que con su margen se lleva parte de ellas.
+        val byCoords = Orientation.flippedByCoordinates(coordinates(bw))
         val flipped = byCoords ?: Orientation.flippedByPawns(labels)
         val by = when {
             byCoords != null -> "coordinates"
             flipped -> "pawns"
             else -> null
         }
-        val bw = PageText.clean(page)
+        PageText.eraseBoard(bw)
         val lines = lines(bw)
-        listOf(page, bw).forEach { it.release() }
-        return TextContext(flipped, by, TurnRules.sideToMove(lines), DiagramNumber.find(lines))
+        TextContext(flipped, by, TurnRules.sideToMove(lines), DiagramNumber.find(lines))
     }
 
     override fun close() = api.recycle()
