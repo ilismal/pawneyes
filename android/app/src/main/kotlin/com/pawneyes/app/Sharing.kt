@@ -13,6 +13,10 @@ import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 
 /** Compartir la posición con otras apps: PGN como texto o el tablero como imagen. */
 object Sharing {
@@ -40,7 +44,11 @@ object Sharing {
         context.startActivity(Intent.createChooser(send, context.getString(R.string.training_export_title)))
     }
 
-    fun shareImage(
+    /** Solo hay un `tablero.png`: si se deja una imagen a medias y se pide otra, no se mezclan. */
+    private val writing = Mutex()
+
+    /** La imagen se genera en segundo plano (#61); el menú de compartir se abre cuando está lista. */
+    suspend fun shareImage(
         context: Context,
         position: Position,
         flipped: Boolean,
@@ -48,10 +56,15 @@ object Sharing {
         highlighted: Set<Int> = emptySet(),
         style: com.pawneyes.board.BoardStyle = com.pawneyes.board.BoardStyle(),
     ) {
-        val dir = File(context.cacheDir, "shared").apply { mkdirs() }
-        val file = File(dir, "tablero.png")
-        val bitmap = BoardImage.render(context, position, flipped, arrows, highlighted, style)
-        file.outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        val file = withContext(Dispatchers.IO) {
+            writing.withLock {
+                val dir = File(context.cacheDir, "shared").apply { mkdirs() }
+                val bitmap = BoardImage.render(context, position, flipped, arrows, highlighted, style)
+                File(dir, "tablero.png").also { f ->
+                    f.outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+                }
+            }
+        }
         val uri = FileProvider.getUriForFile(context, "${context.packageName}.files", file)
         val send = Intent(Intent.ACTION_SEND).apply {
             type = "image/png"

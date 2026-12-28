@@ -60,7 +60,7 @@ fun LineExplorer(
     onEdit: () -> Unit,
     onClose: () -> Unit,
     onSharePgn: () -> Unit,
-    onShareImage: () -> Unit,
+    onShareImage: suspend () -> Unit,
     modifier: Modifier = Modifier,
     analysisPanel: @Composable () -> Unit,
 ) {
