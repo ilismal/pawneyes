@@ -77,9 +77,8 @@
   arrow with the best move.
 - **Step through the lines** move by move; the engine keeps analysing the position you are looking at.
 - **Moves from the book**: type or paste a line and step through it from the position of the
-  diagram, in algebraic notation (with English or Spanish letters) or in the descriptive notation
-  of Spanish books («1. P4R, P4R 2. C3AR, C3AD», «C(3A)×D»). English descriptive notation
-  (“P-K4”) isn't supported.
+  diagram, in algebraic notation (with English or Spanish letters) or in descriptive notation,
+  English (“1 P-K4 P-K4 2 N-KB3 N-QB3”, “N(B3)×Q”) or Spanish («1. P4R, P4R 2. C3AR, C3AD»).
 - **Exercise mode**: look for the best move without seeing the evaluation; the app compares it with
   Stockfish's and tells you whether it is correct, an inaccuracy or a mistake (and how much you
   lose). If you get stuck, a hint shows which piece to move. It isn't offered if you have already
@@ -116,10 +115,11 @@ English if it prefers neither. From Android 13 you can choose another one just f
 
 - The language also decides the format of numbers and dates and, until you choose otherwise, the
   letters of the pieces.
-- **The scanner was built with Spanish books in mind**. Reading the diagram doesn't depend on the
-  language. Reading the text around it does: it recognises the usual English captions (“White to
-  move”, “Diagram 49”) and printed moves, but it has been tested much less with them, and Tesseract
-  uses its Spanish model.
+- **It works with books in English and in Spanish**. Reading the diagram doesn't depend on the
+  language. In the text around it, it understands the usual captions (“White to play and win”,
+  “Position after Black's 20th move”, “Diagram 49”) and the printed moves (“17 Nd5”, “17.Nd5”,
+  “17 N-Q5”). With real photos it has only been tested on Spanish books; with English text, on
+  300 synthetic pages.
 - The code, its comments and the issues are in Spanish.
 
 ## Installation
@@ -153,7 +153,8 @@ photo ─► board detector (OpenCV) ─► rectified 512×512 board
    impossible errors are then corrected (one king of each colour, maximum number of pawns…) using
    the model's second option.
 4. **Text on the page** (`ml/caption`): the homography of the board also straightens the page around
-   it, which goes through Tesseract (fast Spanish model). The side to move comes from the nearest
+   it, which goes through Tesseract (fast Spanish model, which reads English just as well as the
+   English one: it was measured). The side to move comes from the nearest
    text, with rules that rely on the structure (number + moves) and not on reading every move
    correctly, and the orientation comes from the printed coordinates. If there are none, it looks at
    the position of the pawns: in 2,200 positions from games of Maia against itself it didn't give a

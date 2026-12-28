@@ -2,8 +2,8 @@ package com.pawneyes.chess
 
 /**
  * Jugadas escritas como en los libros (#5): notación descriptiva española («P4R»,
- * «C3AR», «T×P», «C(3A)×D», «R1A») o algebraica («Cf3», «Nf3», «exd5»), mezcladas si
- * hace falta.
+ * «C3AR», «T×P», «C(3A)×D», «R1A») o inglesa («P-K4», «N-KB3», «R×P», «N(B3)×Q»; #65), o
+ * algebraica («Cf3», «Nf3», «exd5»), mezcladas si hace falta.
  *
  * La descriptiva no nombra casillas sino que da pistas: qué pieza, a qué fila y columna
  * vista desde el bando que juega, o qué captura. Cada jugada se traduce a esas
@@ -39,7 +39,7 @@ object BookLine {
         val tokens = tokens(text)
         val written = writtenIn(tokens)
         for ((i, token) in tokens.withIndex()) {
-            val found = candidates(p, token, written)
+            val found = candidates(p, token, written, letters)
             val move = when {
                 found == null -> return Result.Error(i, token, Reason.Unknown, moves)
                 found.isEmpty() -> return Result.Error(i, token, Reason.Illegal, moves)
@@ -53,12 +53,31 @@ object BookLine {
         return Result.Ok(moves)
     }
 
-    private val ANNOTATIONS = Regex("""(?i)\b(?:a\.?\s?p\.?|al paso|e\.?\s?p\.?|en passant|jaque mate|jaque|checkmate|check|ch\.?|mate)(?=\s|,|$)|[!?+#]""")
+    private val ANNOTATIONS = Regex(
+        """(?i)\b(?:a\.?\s?p\.?|al paso|e\.?\s?p\.?|en passant|jaque mate|jaque|(?:(?:dis|dbl|double)\.?\s?)?(?:checkmate|check|ch\.?)|mate)(?=[\s,;]|$)|[!?+#]""",
+    )
     private val NUMBER = Regex("""^\d+\.+""")
+
+    /** «B-N5ch», «QxRch», «Q-R7mate»: el jaque pegado a la jugada en los libros ingleses. */
+    private val ATTACHED_CHECK = Regex("""(?<=[1-8PRNBQt)])(?:dis\.?|dbl\.?)?(?:ch|mate)\b\.?""")
+
+    /** «P - K4», «N — KB3»: el guion de la descriptiva inglesa con espacios alrededor. */
+    private val SPACED_DASH = Regex("""(?<=[KQRBNPt)])\s*[-‐‑–—−]\s*(?=[KQRBN])""")
+
+    /** «Castles», «Castles K», «castles (QR)», «Castles long». */
+    private val CASTLES = Regex("""(?i)\bcastles\b(?:\s*\(?(k(?:ing'?s?)?[ -]?side|q(?:ueen'?s?)?[ -]?side|short|long|KR?|QR?)\)?(?![\w(×-]))?""")
 
     /** Las jugadas de un texto, sin números, puntos suspensivos ni comentarios de jugada. */
     fun tokens(text: String): List<String> {
-        val clean = text.replace('…', ' ').replace(ANNOTATIONS, " ")
+        val clean = text.replace('…', ' ').replace('’', '\'')
+            .replace(CASTLES) { m ->
+                when (m.groupValues[1].lowercase().firstOrNull()) {
+                    null -> CASTLES_ANY
+                    'k', 's' -> "O-O"
+                    else -> "O-O-O"
+                }
+            }
+            .replace(ATTACHED_CHECK, "").replace(ANNOTATIONS, " ").replace(SPACED_DASH, "-")
         return clean.split(Regex("""[\s,;|]+"""))
             .map { it.replace(NUMBER, "") }          // «19.C4D» y «19.» → «C4D» y «»
             .filter { it.isNotEmpty() && !Regex("""^\.+$""").matches(it) && !Regex("""^\d+$""").matches(it) }
@@ -68,7 +87,8 @@ object BookLine {
      * Las letras con las que está escrito el texto, si alguna lo delata: D, T, C y A solo son
      * piezas en español, y K, Q, B y N, en inglés. La R vale en los dos (rey o torre, *rook*).
      */
-    private fun writtenIn(tokens: List<String>): PieceLetters? {
+    private fun writtenIn(all: List<String>): PieceLetters? {
+        val tokens = all.filter { it != CASTLES_ANY }
         val spanish = tokens.any { t -> t.any { it in "DTCA" } }
         val english = tokens.any { t -> t.any { it in "KQBN" } }
         return when {
@@ -80,102 +100,181 @@ object BookLine {
 
     /**
      * null si no se entiende; si no, las jugadas legales que encajan. `written`: las letras del
-     * resto del texto, si se saben, para decidir si «Rf1» es del rey o de la torre.
+     * resto del texto, si se saben, para decidir si «Rf1» es del rey o de la torre; `letters`: las
+     * del usuario, por si en descriptiva no se sabe («R×P»).
      */
-    fun candidates(p: Position, token: String, written: PieceLetters? = null): List<Move>? {
+    fun candidates(
+        p: Position,
+        token: String,
+        written: PieceLetters? = null,
+        letters: PieceLetters = PieceLetters.SPANISH,
+    ): List<Move>? {
         castling(p, token)?.let { return it }
-        descriptive(p, token)?.let { return it }
-        return algebraic(p, token, written)
+        // «R×P» o «P×R» valen en las dos descriptivas: manda la del texto y, si no se sabe cuál es,
+        // primero la del usuario y, si así no se puede jugar, la otra.
+        val english = (written ?: letters) == PieceLetters.ENGLISH
+        val first = (if (english) English else Spanish).read(token)?.let { matching(p, it) }
+        if (first != null && (first.isNotEmpty() || written != null)) return first
+        val second = (if (english) Spanish else English).read(token)?.let { matching(p, it) }
+        return second ?: first ?: algebraic(p, token, written)
     }
 
     // ---------- Enroques ----------
 
+    /** «Castles» a secas: el enroque que se pueda, y ambigua si se pueden los dos. */
+    private const val CASTLES_ANY = "Castles"
+
     private fun castling(p: Position, token: String): List<Move>? {
-        val t = token.uppercase().replace('0', 'O')
-        val long = when (t) {
+        val long = when (token.uppercase().replace('0', 'O')) {
             "O-O", "OO" -> false
             "O-O-O", "OOO" -> true
+            "CASTLES" -> null
             else -> return null
         }
         return p.legalMoves().filter { m ->
             p[m.from]?.type == PieceType.KING && kotlin.math.abs(Square.file(m.to) - Square.file(m.from)) == 2 &&
-                (Square.file(m.to) == 2) == long
+                (long == null || (Square.file(m.to) == 2) == long)
         }
     }
 
     // ---------- Descriptiva ----------
 
-    private const val NAMES = "TR|TD|CR|CD|AR|AD|R|D|T|C|A"
+    /**
+     * Lo que dice una jugada en descriptiva, sin el idioma. Las columnas son conjuntos (0 = a …
+     * 7 = h), porque «A» o «B» valen por las dos del alfil; las filas, 1–8 vistas desde el bando
+     * que juega. O bien va a una casilla vacía (`toRank`, `toFiles`), o bien captura (`captured`,
+     * o la casilla con `capture`).
+     */
+    private class Descriptive(
+        val type: PieceType,
+        val fromFiles: List<Set<Int>>,
+        val fromRank: Int?,
+        val capture: Boolean,
+        val captured: PieceType?,
+        val capturedFiles: Set<Int>?,
+        val toFiles: Set<Int>?,
+        val toRank: Int?,
+        val promotion: PieceType?,
+    )
+
+    private fun MatchResult.group(name: String): String? = groups[name]?.value?.takeIf { it.isNotEmpty() }
+
+    /** Una de las dos descriptivas: cómo se llaman las piezas y las columnas, y cómo se escribe. */
+    private sealed class System(
+        /** null si no está escrita así. */
+        private val rx: Regex,
+        private val pieces: Map<String, PieceType>,
+        private val files: Map<String, Set<Int>>,
+        private val king: String,
+        private val queen: String,
+    ) {
+        /**
+         * Calificativo de una pieza: «TR» o «KR» es la torre del flanco de rey (columnas e–h) y
+         * «CD» o «QN» el caballo del de dama (a–d); en un peón, en cambio, nombra su columna
+         * («PR» o «KP» = peón de rey, «PAR» o «KBP» = peón del alfil de rey).
+         */
+        private fun qualifier(type: PieceType, name: String): Set<Int> = when {
+            type == PieceType.PAWN -> files.getValue(name)
+            name == king -> setOf(4, 5, 6, 7)
+            name == queen -> setOf(0, 1, 2, 3)
+            else -> files.getValue(name)
+        }
+
+        fun read(token: String): Descriptive? {
+            val m = rx.matchEntire(token) ?: return null
+            val type = pieces.getValue(m.group("piece")!!)
+            val captured = m.group("captured")?.let { pieces.getValue(it) }
+            return Descriptive(
+                type = type,
+                fromFiles = listOfNotNull(
+                    m.group("side")?.let { qualifier(type, it) },
+                    m.group("fromFile")?.let { files.getValue(it) },
+                ),
+                fromRank = m.group("fromRank")?.toInt(),
+                capture = m.group("to") == null,
+                captured = captured,
+                capturedFiles = captured?.let { c -> m.group("capturedSide")?.let { qualifier(c, it) } },
+                toFiles = (m.group("to") ?: m.group("on"))?.let { files.getValue(it) },
+                toRank = (m.group("toRank") ?: m.group("onRank"))?.toInt(),
+                promotion = m.group("promotion")?.let { pieces.getValue(it) },
+            )
+        }
+    }
+
+    private const val SPANISH_FILES = "TR|TD|CR|CD|AR|AD|R|D|T|C|A"
+    private const val ENGLISH_FILES = "KR|QR|KN|QN|KKt|QKt|KB|QB|K|Q|R|N|Kt|B"
 
     /**
-     * pieza, calificativo, (origen), y destino («4R») o captura («×P», «×PD»), coronación.
+     * Pieza, calificativo, (origen), y destino («4R») o captura («×P», «×PD»), coronación.
      * Calificativos y columnas: R = rey, D = dama, A/C/T = alfil, caballo, torre de
      * cualquier flanco, AR = alfil de rey…
      */
-    private val DESCRIPTIVE = Regex(
-        """^([RDTACP])($NAMES)?(?:\(([1-8])?($NAMES)?\))?""" +
-            """(?:([1-8])($NAMES)|[x×X:]([RDTACP])($NAMES)?|[x×X:]([1-8])($NAMES))""" +
-            """(?:=?\(?([DTAC])\)?)?$""",
+    private object Spanish : System(
+        Regex(
+            """^(?<piece>[RDTACP])(?<side>$SPANISH_FILES)?(?:\((?<fromRank>[1-8])?(?<fromFile>$SPANISH_FILES)?\))?""" +
+                """(?:(?<toRank>[1-8])(?<to>$SPANISH_FILES)|[x×X:](?:(?<captured>[RDTACP])(?<capturedSide>$SPANISH_FILES)?|""" +
+                """(?<onRank>[1-8])(?<on>$SPANISH_FILES)))""" +
+                """(?:=?\(?(?<promotion>[DTAC])\)?)?$""",
+        ),
+        mapOf(
+            "R" to PieceType.KING, "D" to PieceType.QUEEN, "T" to PieceType.ROOK,
+            "A" to PieceType.BISHOP, "C" to PieceType.KNIGHT, "P" to PieceType.PAWN,
+        ),
+        mapOf(
+            "TD" to setOf(0), "CD" to setOf(1), "AD" to setOf(2), "D" to setOf(3),
+            "R" to setOf(4), "AR" to setOf(5), "CR" to setOf(6), "TR" to setOf(7),
+            "A" to setOf(2, 5), "C" to setOf(1, 6), "T" to setOf(0, 7),
+        ),
+        king = "R", queen = "D",
     )
-
-    private val PIECES = mapOf(
-        'R' to PieceType.KING, 'D' to PieceType.QUEEN, 'T' to PieceType.ROOK,
-        'A' to PieceType.BISHOP, 'C' to PieceType.KNIGHT, 'P' to PieceType.PAWN,
-    )
-
-    /** Columnas (0 = a … 7 = h) que nombra cada nombre de columna. */
-    private fun files(name: String): Set<Int> = when (name) {
-        "TD" -> setOf(0); "CD" -> setOf(1); "AD" -> setOf(2); "D" -> setOf(3)
-        "R" -> setOf(4); "AR" -> setOf(5); "CR" -> setOf(6); "TR" -> setOf(7)
-        "A" -> setOf(2, 5); "C" -> setOf(1, 6); "T" -> setOf(0, 7)
-        else -> error(name)
-    }
 
     /**
-     * Calificativo de una pieza: «TR» es la torre del flanco de rey (columnas e–h) y
-     * «CD» el caballo del de dama (a–d); en un peón, en cambio, nombra su columna
-     * («PR» = peón de rey, «PAR» = peón del alfil de rey).
+     * Calificativo, pieza, (origen), y destino («-K4», «-QB3») o captura («×P», «×KP», «×P(Q5)»),
+     * coronación («=Q», «(Q)», «/Q»). El origen, entre paréntesis o tras una barra: «N(B3)»,
+     * «R(1)», «N/3». El caballo es N o, en los más antiguos, Kt.
      */
-    private fun qualifierFiles(type: PieceType, name: String): Set<Int> = when {
-        type == PieceType.PAWN -> files(name)
-        name == "R" -> setOf(4, 5, 6, 7)
-        name == "D" -> setOf(0, 1, 2, 3)
-        else -> files(name)
-    }
+    private object English : System(
+        Regex(
+            """^(?<side>$ENGLISH_FILES)?(?<piece>Kt|[KQRBNP])(?:[(/](?<fromFile>$ENGLISH_FILES)?(?<fromRank>[1-8])?\)?)?""" +
+                """(?:[-‐‑–—−](?<to>$ENGLISH_FILES)(?<toRank>[1-8])|""" +
+                """[x×X:](?<capturedSide>$ENGLISH_FILES)?(?<captured>Kt|[KQRBNP])(?:[(/](?<on>$ENGLISH_FILES)(?<onRank>[1-8])\)?)?)""" +
+                """(?:[=/]?\(?(?<promotion>Kt|[QRBN])\)?)?$""",
+        ),
+        mapOf(
+            "K" to PieceType.KING, "Q" to PieceType.QUEEN, "R" to PieceType.ROOK, "B" to PieceType.BISHOP,
+            "N" to PieceType.KNIGHT, "Kt" to PieceType.KNIGHT, "P" to PieceType.PAWN,
+        ),
+        mapOf(
+            "QR" to setOf(0), "QN" to setOf(1), "QKt" to setOf(1), "QB" to setOf(2), "Q" to setOf(3),
+            "K" to setOf(4), "KB" to setOf(5), "KN" to setOf(6), "KKt" to setOf(6), "KR" to setOf(7),
+            "B" to setOf(2, 5), "N" to setOf(1, 6), "Kt" to setOf(1, 6), "R" to setOf(0, 7),
+        ),
+        king = "K", queen = "Q",
+    )
 
     /** Fila 1–8 contada desde el bando `side` → fila 0–7 del tablero. */
     private fun rank(side: Side, n: Int): Int = if (side == Side.WHITE) n - 1 else 8 - n
 
-    private fun descriptive(p: Position, token: String): List<Move>? {
-        val m = DESCRIPTIVE.matchEntire(token) ?: return null
-        val g = m.groupValues
+    /** Las jugadas legales que cumplen lo que dice `d`. */
+    private fun matching(p: Position, d: Descriptive): List<Move> {
         val side = p.sideToMove
-        val type = PIECES.getValue(g[1][0])
-        val qualifier = g[2].takeIf { it.isNotEmpty() }?.let { qualifierFiles(type, it) }
-        val originRank = g[3].takeIf { it.isNotEmpty() }?.let { rank(side, it.toInt()) }
-        val originFiles = g[4].takeIf { it.isNotEmpty() }?.let { files(it) }
-        val promotion = g[11].takeIf { it.isNotEmpty() }?.let { PIECES.getValue(it[0]) }
         return p.legalMoves().filter { mv ->
-            val piece = p[mv.from] ?: return@filter false
-            if (piece.type != type) return@filter false
-            if (qualifier != null && Square.file(mv.from) !in qualifier) return@filter false
-            if (originRank != null && Square.rank(mv.from) != originRank) return@filter false
-            if (originFiles != null && Square.file(mv.from) !in originFiles) return@filter false
+            if (p[mv.from]?.type != d.type) return@filter false
+            if (d.fromFiles.any { Square.file(mv.from) !in it }) return@filter false
+            if (d.fromRank != null && Square.rank(mv.from) != rank(side, d.fromRank)) return@filter false
             // Sin pieza indicada, la coronación es a dama.
-            if (mv.promotion != null && mv.promotion != (promotion ?: PieceType.QUEEN)) return@filter false
-            if (mv.promotion == null && promotion != null) return@filter false
+            if (mv.promotion != null && mv.promotion != (d.promotion ?: PieceType.QUEEN)) return@filter false
+            if (mv.promotion == null && d.promotion != null) return@filter false
+            if (d.toFiles != null && Square.file(mv.to) !in d.toFiles) return@filter false
+            if (d.toRank != null && Square.rank(mv.to) != rank(side, d.toRank)) return@filter false
+            val target = p[mv.to]
+            val enPassant = d.type == PieceType.PAWN && mv.to == p.enPassant && Square.file(mv.to) != Square.file(mv.from)
             when {
-                g[5].isNotEmpty() -> Square.rank(mv.to) == rank(side, g[5].toInt()) && Square.file(mv.to) in files(g[6]) &&
-                    p[mv.to] == null && !(type == PieceType.PAWN && mv.to == p.enPassant && Square.file(mv.to) != Square.file(mv.from))
-                g[7].isNotEmpty() -> {
-                    val capturedType = PIECES.getValue(g[7][0])
-                    val target = p[mv.to]
-                    val captured = target?.type ?: if (type == PieceType.PAWN && mv.to == p.enPassant) PieceType.PAWN else null
-                    // Al paso, el peón capturado está en la columna de destino.
-                    captured == capturedType && (target == null || target.side != side) &&
-                        (g[8].isEmpty() || Square.file(mv.to) in qualifierFiles(capturedType, g[8]))
-                }
-                else -> p[mv.to] != null && Square.rank(mv.to) == rank(side, g[9].toInt()) && Square.file(mv.to) in files(g[10])
+                !d.capture -> target == null && !enPassant
+                d.captured == null -> target != null
+                // Al paso, el peón capturado está en la columna de destino.
+                else -> d.captured == (target?.type ?: PieceType.PAWN.takeIf { enPassant }) &&
+                    (d.capturedFiles == null || Square.file(mv.to) in d.capturedFiles)
             }
         }
     }

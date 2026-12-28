@@ -2,7 +2,8 @@
 
 Tres pistas, por orden de prioridad:
   1. Una frase explícita en las líneas más cercanas: «Juegan las negras»,
-     «Blancas juegan y ganan», «Black to move»…
+     «Blancas juegan y ganan», «Black to move», «White mates in two», «Position after
+     Black's 20th move», «Position after 17 Nd5»…
   2. La última jugada impresa justo encima del diagrama: «5.Cf3» (la última es de
      las blancas: juegan negras), «19. ..., T1A» o «...Ab4» (juegan blancas).
   3. La siguiente jugada justo debajo: «20. C5A!» (blancas), «20. ..., T1A» (negras).
@@ -35,13 +36,24 @@ _SIDE = {"blancas": WHITE, "white": WHITE, "negras": BLACK, "black": BLACK}
 _EXPLICIT = [
     re.compile(r"\b(?:juegan|mueven|juega|mueve|turno de)\s+(?:las\s+)?(blancas|negras)\b"),
     re.compile(r"\b(blancas|negras)\s+(?:juegan|mueven)\b"),
-    re.compile(r"\b(white|black)\s+to\s+(?:move|play)\b"),
-    re.compile(r"\b(white|black)\s+(?:plays|moves)\b"),
+    re.compile(r"\b(white|black)\s+to\s+(?:move|play|win|draw|mate)\b"),
+    re.compile(r"\b(white|black)\s+(?:plays|moves|mates\s+in)\b"),
 ]
+# «Position after Black's 20th move»: le toca al otro. El OCR lee mal la «ft» («añer», «afier»).
+_AFTER = r"\bposition\s+a[^\s\d]{2,4}r\s+"
+_AFTER_SIDE = re.compile(_AFTER + r"(white|black)\W{0,2}s\s+(?:\d{1,3}\W{0,2}(?:st|nd|rd|t?h)\b|last\s+move\b)")
+# «Position after 23...Rd8»: la jugada, con las reglas de la línea de encima.
+_AFTER_MOVE = re.compile(_AFTER + r"(?=\d)", re.IGNORECASE)
 
 # Puntos suspensivos tal y como los deja el OCR: «...», «…», «. . .», ««+.», «-.».
 _ELLIPSIS = r"(?:\.\s*){2,}|…|[«»+\-]+\s*\.|\.\s*[«»+\-]+"
-_NUMBER = re.compile(r"(?<![\w.])(\d{1,3})\s*[.,]")
+# Muchos libros en inglés no ponen punto tras el número: «17 Nd5», «17 Kt-B3». Sin él, solo cuenta
+# si lo que sigue es sin duda una jugada, con letras inglesas o de peón (aunque el OCR lea «Nds»).
+_ENGLISH_MOVE = (r"(?:[KQRBN]?[a-h]?[1-8]?[x×]?[a-h][1-8]|[KQRBN][a-h]?[1-8]?[x×]?[a-h][sSiIlgBó](?=[\s.,;:!?)|]|$)|[KQRBNPt]{1,3}(?:\([A-Za-z0-9]+\))?\s?[-–—x×]\s?[KQRBNP]"
+                 r"|[O0]-[O0]|[Cc]astles)")
+_NUMBER = re.compile(r"(?<![\w.])(\d{1,3})(?:\s*[.,]|\s+(?=" + _ENGLISH_MOVE + r"))")
+_SPECKS = re.compile(r"^[\s|;:'‘’\"“”_-]+")  # manchas y filetes antes de la primera letra
+_CHECK = re.compile(r"\b(?:(?:dis|dbl)\b\.?\s*)?(?:ch|mate)\b")  # «B-N5 ch» es una jugada, no dos
 _MOVE = re.compile(r"[^\s|.,;:]{2,}")
 
 LINES_NEAR = 2        # líneas de cada lado en las que se busca la frase explícita
@@ -57,6 +69,12 @@ def explicit(lines: list[Line]) -> str | None:
             for rx in _EXPLICIT:
                 for m in rx.finditer(t):
                     sides.add(_SIDE[m.group(1)])
+            for m in _AFTER_SIDE.finditer(t):
+                sides.add(BLACK if _SIDE[m.group(1)] == WHITE else WHITE)
+            m = _AFTER_MOVE.search(l.text)
+            hint = last_move_above(Line(l.text[m.end():], l.above, l.distance)) if m else None
+            if hint:
+                sides.add(hint)
     return sides.pop() if len(sides) == 1 else None
 
 
@@ -74,7 +92,7 @@ def _moves_after(text: str) -> tuple[bool, int, bool]:
     parts = re.split(_ELLIPSIS, rest)  # «8. T2D, ...»: lo que va tras «...» no cuenta
     segment = parts[0].split("|")[0]
     dangling = len(parts) == 1 and re.search(r",\W*$", segment) is not None
-    return ellipsis, len(_MOVE.findall(segment)), dangling
+    return ellipsis, len(_MOVE.findall(_CHECK.sub(" ", segment))), dangling
 
 
 def last_move_above(line: Line) -> str | None:
@@ -96,10 +114,11 @@ def last_move_above(line: Line) -> str | None:
 
 def next_move_below(line: Line) -> str | None:
     """Turno de la jugada con la que empieza la línea de debajo."""
-    m = _NUMBER.match(line.text.strip())
+    text = _SPECKS.sub("", line.text)
+    m = _NUMBER.match(text)
     if not m:
         return None
-    ellipsis, n, _ = _moves_after(line.text.strip()[m.end():])
+    ellipsis, n, _ = _moves_after(text[m.end():])
     if n == 0:
         return None
     return BLACK if ellipsis else WHITE

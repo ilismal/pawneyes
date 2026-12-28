@@ -211,7 +211,7 @@
     <string name="scan_board_n">Diagram %1$d</string>
     <string name="book_start">Moves from the book</string>
     <string name="book_title">Moves from the book</string>
-    <string name="book_hint">Type or paste them from this position, in algebraic notation or in the descriptive one of Spanish books (“P4R”, “C3AR”). Move numbers, “…”, “!” and “?” aren’t needed.</string>
+    <string name="book_hint">Type or paste them from this position, in algebraic or descriptive notation (“P-K4”, “N-KB3”; “P4R”, “C3AR” in Spanish books). Move numbers, “…”, “!” and “?” aren’t needed.</string>
     <string name="book_placeholder">18. Nd4 Qxd1 19. Nxd1! Rc8</string>
     <string name="book_load">Step through</string>
     <plurals name="book_load_partial">

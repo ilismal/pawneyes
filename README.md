@@ -76,8 +76,9 @@
   tablero), las tres mejores líneas en notación algebraica (con letras españolas, R D T A C, o
   inglesas) y una flecha con la mejor jugada.
 - **Recorrer las líneas** jugada a jugada; el motor sigue analizando la posición que estás viendo.
-- **Jugadas del libro**: escribe o pega una línea en notación descriptiva («1. P4R, P4R 2. C3AR,
-  C3AD», «C(3A)×D») o algebraica y recórrela desde la posición del diagrama.
+- **Jugadas del libro**: escribe o pega una línea en notación descriptiva, española («1. P4R, P4R
+  2. C3AR, C3AD», «C(3A)×D») o inglesa («1 P-K4 P-K4 2 N-KB3 N-QB3»), o algebraica, y recórrela
+  desde la posición del diagrama.
 - **Modo ejercicio**: busca la mejor jugada sin ver la evaluación; la app la compara con la de
   Stockfish y te dice si es correcta, una imprecisión o un error (y cuánto pierdes). Si te
   atascas, una pista marca la pieza que hay que mover. Si ya has visto el análisis de esa
@@ -115,9 +116,11 @@ ajustes del sistema.
 
 - Del idioma dependen también el formato de los números y las fechas y, mientras no elijas otras, las
   letras de las piezas.
-- **El escáner está pensado para libros en español.** Leer el diagrama no depende del idioma; leer el
-  texto de alrededor, sí: entiende los pies habituales en inglés («White to move», «Diagram 49») y las
-  jugadas impresas, pero con ellos está mucho menos probado.
+- **Sirve para libros en español y en inglés.** Leer el diagrama no depende del idioma. Del texto de
+  alrededor entiende los pies habituales en los dos («Juegan las negras», «White to play and win»,
+  «Position after Black's 20th move», «Diagram 49») y las jugadas impresas, aunque no lleven punto
+  («17 Nd5»). Con fotos reales solo está probado en libros en español; con texto en inglés, en 300
+  páginas sintéticas.
 
 ## Instalación
 
@@ -150,12 +153,13 @@ foto ─► detector del tablero (OpenCV) ─► tablero enderezado 512×512
    una vez y girar después solo las piezas (como mucho 21, en una sola pasada del modelo); luego se corrigen errores imposibles (un rey de cada color, máximo de
    peones…) usando la segunda opción del modelo.
 4. **Texto de la página** (`ml/caption`): con la homografía del tablero se endereza también la
-   página de alrededor y se pasa por Tesseract (modelo rápido de español). Del texto más cercano
-   se saca el turno, con reglas que se fían de la estructura (número + jugadas) y no de leer bien
-   cada jugada, y de las coordenadas impresas, la orientación. Si no hay coordenadas, cuenta la
-   posición de los peones: en 2 200 posiciones de partidas de Maia contra sí misma no dio ni un
-   falso positivo, y reconoce un tablero girado en el 96–100 % de las aperturas y medios juegos
-   (en los finales, con pocos peones, solo una de cada cuatro veces).
+   página de alrededor y se pasa por Tesseract (modelo rápido de español, que lee el inglés igual de
+   bien que el inglés: está medido). Del texto más cercano se saca el turno, con reglas que se fían
+   de la estructura (número + jugadas) y no de leer bien cada jugada, y de las coordenadas impresas,
+   la orientación. Si no hay coordenadas, cuenta la posición de los peones: en 2 200 posiciones de
+   partidas de Maia contra sí misma no dio ni un falso positivo, y reconoce un tablero girado en el
+   96–100 % de las aperturas y medios juegos (en los finales, con pocos peones, solo una de cada
+   cuatro veces).
 
 La implementación Android reproduce exactamente la de Python: hay tests que comparan cada paso
 (esquinas del detector, recorte, salidas del modelo, rotación, reglas, orientación y turno) contra fixtures

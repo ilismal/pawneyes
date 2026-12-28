@@ -9,7 +9,8 @@ data class TextLine(val text: String, val above: Boolean, val distance: Double)
 /**
  * Port de ml/caption/turn.py: el turno a partir del texto que rodea al diagrama.
  *
- * Tres pistas, por orden de prioridad: una frase explícita («Juegan las negras»),
+ * Tres pistas, por orden de prioridad: una frase explícita («Juegan las negras», «White
+ * mates in two», «Position after 17 Nd5»),
  * la última jugada impresa justo encima («5.Cf3» → negras) y la siguiente justo
  * debajo («20. C5A!» → blancas). Si se contradicen, no se propone nada.
  */
@@ -21,15 +22,30 @@ object TurnRules {
     private val EXPLICIT = listOf(
         Regex("""\b(?:juegan|mueven|juega|mueve|turno de)\s+(?:las\s+)?(blancas|negras)\b"""),
         Regex("""\b(blancas|negras)\s+(?:juegan|mueven)\b"""),
-        Regex("""\b(white|black)\s+to\s+(?:move|play)\b"""),
-        Regex("""\b(white|black)\s+(?:plays|moves)\b"""),
+        Regex("""\b(white|black)\s+to\s+(?:move|play|win|draw|mate)\b"""),
+        Regex("""\b(white|black)\s+(?:plays|moves|mates\s+in)\b"""),
     )
+
+    // «Position after Black's 20th move»: le toca al otro. El OCR lee mal la «ft» («añer», «afier»).
+    private const val AFTER = """\bposition\s+a[^\s\d]{2,4}r\s+"""
+    private val AFTER_SIDE = Regex("""$AFTER(white|black)\W{0,2}s\s+(?:\d{1,3}\W{0,2}(?:st|nd|rd|t?h)\b|last\s+move\b)""")
+
+    // «Position after 23...Rd8»: la jugada, con las reglas de la línea de encima.
+    private val AFTER_MOVE = Regex("""$AFTER(?=\d)""", RegexOption.IGNORE_CASE)
 
     // Puntos suspensivos tal y como los deja el OCR: «...», «…», «. . .», ««+.», «-.».
     private const val ELLIPSIS = """(?:\.\s*){2,}|…|[«»+\-]+\s*\.|\.\s*[«»+\-]+"""
     private val ELLIPSIS_RX = Regex(ELLIPSIS)
     private val LEADING_ELLIPSIS = Regex("""[\s,]*(?:$ELLIPSIS)[\s,]*""")
-    private val NUMBER = Regex("""(?<![\w.])(\d{1,3})\s*[.,]""")
+
+    // Muchos libros en inglés no ponen punto tras el número: «17 Nd5», «17 Kt-B3». Sin él, solo cuenta
+    // si lo que sigue es sin duda una jugada, con letras inglesas o de peón (aunque el OCR lea «Nds»).
+    private const val ENGLISH_MOVE = """(?:[KQRBN]?[a-h]?[1-8]?[x×]?[a-h][1-8]|""" +
+        """[KQRBN][a-h]?[1-8]?[x×]?[a-h][sSiIlgBó](?=[\s.,;:!?)|]|$)|""" +
+        """[KQRBNPt]{1,3}(?:\([A-Za-z0-9]+\))?\s?[-–—x×]\s?[KQRBNP]|[O0]-[O0]|[Cc]astles)"""
+    private val NUMBER = Regex("""(?<![\w.])(\d{1,3})(?:\s*[.,]|\s+(?=$ENGLISH_MOVE))""")
+    private val SPECKS = Regex("""^[\s|;:'‘’"“”_-]+""")  // manchas y filetes antes de la primera letra
+    private val CHECK = Regex("""\b(?:(?:dis|dbl)\b\.?\s*)?(?:ch|mate)\b""")  // «B-N5 ch» es una jugada, no dos
     private val MOVE = Regex("""[^\s|.,;:]{2,}""")
     private val DANGLING_COMMA = Regex(""",\W*$""")
     private val BARE_BLACK_MOVE = Regex("""\s*(?:$ELLIPSIS|\.)\s*\S*[a-h][1-8]""")
@@ -44,6 +60,9 @@ object TurnRules {
             for (line in near.filter { it.above == above }.take(LINES_NEAR)) {
                 val t = norm(line.text)
                 for (rx in EXPLICIT) rx.findAll(t).forEach { sides += SIDES.getValue(it.groupValues[1]) }
+                AFTER_SIDE.findAll(t).forEach { sides += SIDES.getValue(it.groupValues[1]).opponent }
+                AFTER_MOVE.find(line.text)?.let { m -> lastMoveAbove(line.copy(text = line.text.substring(m.range.last + 1))) }
+                    ?.let { sides += it }
             }
         }
         return sides.singleOrNull()
@@ -63,7 +82,7 @@ object TurnRules {
         val parts = rest.split(ELLIPSIS_RX)  // «8. T2D, ...»: lo que va tras «...» no cuenta
         val segment = parts[0].split("|")[0]
         val dangling = parts.size == 1 && DANGLING_COMMA.containsMatchIn(segment)
-        return After(m != null, MOVE.findAll(segment).count(), dangling)
+        return After(m != null, MOVE.findAll(segment.replace(CHECK, " ")).count(), dangling)
     }
 
     fun lastMoveAbove(line: TextLine): Side? {
@@ -84,7 +103,7 @@ object TurnRules {
     }
 
     fun nextMoveBelow(line: TextLine): Side? {
-        val t = line.text.trim()
+        val t = line.text.replace(SPECKS, "")
         val m = NUMBER.matchAt(t, 0) ?: return null
         val after = movesAfter(t.substring(m.range.last + 1))
         if (after.moves == 0) return null

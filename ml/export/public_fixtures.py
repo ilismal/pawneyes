@@ -41,6 +41,9 @@ BOARDS = [
     # Dos diagramas en la misma página (#10); la posición es la del de arriba.
     ("dos-diagramas", "r1bqkb1r/pppp1ppp/2n2n2/4p2Q/2B1P3/8/PPPP1PPP/RNB1K1NR", "fantasy", "hatch", 0,
      {"second": "8/5k2/3p2p1/2pP1p2/2P2P2/4K1P1/8/8"}),
+    # Libros en inglés (#65).
+    ("black-to-play", "r4rk1/ppp2ppp/8/3q4/3P4/2P2N2/P4PPP/R2Q1RK1", "chessnut", "hatch", 0,
+     {"side": "b", "caption": "Black to play and win"}),
 ]
 
 

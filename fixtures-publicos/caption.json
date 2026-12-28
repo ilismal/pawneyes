@@ -386,6 +386,276 @@
    "side": null
   },
   {
+   "lines": [
+    {
+     "text": "White to win",
+     "above": false,
+     "distance": 0.5
+    }
+   ],
+   "side": "w"
+  },
+  {
+   "lines": [
+    {
+     "text": "Black to play and draw",
+     "above": false,
+     "distance": 0.5
+    }
+   ],
+   "side": "b"
+  },
+  {
+   "lines": [
+    {
+     "text": "Black mates in three",
+     "above": false,
+     "distance": 0.5
+    }
+   ],
+   "side": "b"
+  },
+  {
+   "lines": [
+    {
+     "text": "White mates sooner or later",
+     "above": false,
+     "distance": 0.5
+    }
+   ],
+   "side": null
+  },
+  {
+   "lines": [
+    {
+     "text": "Position after Black's 20th move",
+     "above": false,
+     "distance": 0.5
+    }
+   ],
+   "side": "w"
+  },
+  {
+   "lines": [
+    {
+     "text": "Position after White’s 15th move",
+     "above": false,
+     "distance": 0.5
+    }
+   ],
+   "side": "b"
+  },
+  {
+   "lines": [
+    {
+     "text": "Position añer White's 15th mo",
+     "above": false,
+     "distance": 0.5
+    }
+   ],
+   "side": "b"
+  },
+  {
+   "lines": [
+    {
+     "text": "Position after Black's strong move",
+     "above": false,
+     "distance": 0.5
+    }
+   ],
+   "side": null
+  },
+  {
+   "lines": [
+    {
+     "text": "Position afier 17 Nds",
+     "above": false,
+     "distance": 0.5
+    }
+   ],
+   "side": "b"
+  },
+  {
+   "lines": [
+    {
+     "text": "Position after 23...Rd8",
+     "above": false,
+     "distance": 0.5
+    }
+   ],
+   "side": "w"
+  },
+  {
+   "lines": [
+    {
+     "text": "Position after 17 Nd5",
+     "above": false,
+     "distance": 0.5
+    }
+   ],
+   "side": "b"
+  },
+  {
+   "lines": [
+    {
+     "text": "Position after 17.Nd5 Qd8",
+     "above": true,
+     "distance": 0.5
+    }
+   ],
+   "side": "w"
+  },
+  {
+   "lines": [
+    {
+     "text": "Position after 12 moves",
+     "above": false,
+     "distance": 0.5
+    }
+   ],
+   "side": null
+  },
+  {
+   "lines": [
+    {
+     "text": "17 Nd5",
+     "above": true,
+     "distance": 0.5
+    }
+   ],
+   "side": "b"
+  },
+  {
+   "lines": [
+    {
+     "text": "17 Nd5 Qd8",
+     "above": true,
+     "distance": 0.5
+    }
+   ],
+   "side": "w"
+  },
+  {
+   "lines": [
+    {
+     "text": "17 Nd5 Qd8 18 exd6!",
+     "above": true,
+     "distance": 0.5
+    }
+   ],
+   "side": "b"
+  },
+  {
+   "lines": [
+    {
+     "text": "17 ... Qd8",
+     "above": true,
+     "distance": 0.5
+    }
+   ],
+   "side": "w"
+  },
+  {
+   "lines": [
+    {
+     "text": "9 Kt-B3",
+     "above": true,
+     "distance": 0.5
+    }
+   ],
+   "side": "b"
+  },
+  {
+   "lines": [
+    {
+     "text": "9. N-B3 B-N5 ch",
+     "above": true,
+     "distance": 0.5
+    }
+   ],
+   "side": "w"
+  },
+  {
+   "lines": [
+    {
+     "text": "9 BxP ch",
+     "above": true,
+     "distance": 0.5
+    }
+   ],
+   "side": "b"
+  },
+  {
+   "lines": [
+    {
+     "text": "9 O-O P-Q3",
+     "above": true,
+     "distance": 0.5
+    }
+   ],
+   "side": "w"
+  },
+  {
+   "lines": [
+    {
+     "text": "24 R-K1 QxP",
+     "above": false,
+     "distance": 0.5
+    }
+   ],
+   "side": "w"
+  },
+  {
+   "lines": [
+    {
+     "text": "24 R(1)-K1",
+     "above": false,
+     "distance": 0.5
+    }
+   ],
+   "side": "w"
+  },
+  {
+   "lines": [
+    {
+     "text": "24...QxP",
+     "above": false,
+     "distance": 0.5
+    }
+   ],
+   "side": "b"
+  },
+  {
+   "lines": [
+    {
+     "text": "| 24 Qxhs Nxb4",
+     "above": false,
+     "distance": 0.5
+    }
+   ],
+   "side": "w"
+  },
+  {
+   "lines": [
+    {
+     "text": "in 24 games he lost",
+     "above": true,
+     "distance": 0.5
+    }
+   ],
+   "side": null
+  },
+  {
+   "lines": [
+    {
+     "text": "Diagram 49",
+     "above": true,
+     "distance": 0.5
+    }
+   ],
+   "side": null
+  },
+  {
    "lines": [],
    "side": null
   }
