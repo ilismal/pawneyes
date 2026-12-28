@@ -29,8 +29,11 @@ class LiveBoardAnalyzer(
         image.use {
             val plane = it.planes[0]
             val frame = Mat(it.height, it.width, CvType.CV_8UC4, plane.buffer, plane.rowStride.toLong())
-            val detection = BoardDetector.detect(frame, refine = false)
-            frame.release()
+            val detection = try {
+                BoardDetector.detect(frame, refine = false)
+            } finally {
+                frame.release()
+            }
             val quad = detection?.quad?.let { q -> FloatArray(8) { i -> q[i].toFloat() } }
             onQuad(quad, quad?.let { _ -> transforms.getOutputTransform(it) })
         }

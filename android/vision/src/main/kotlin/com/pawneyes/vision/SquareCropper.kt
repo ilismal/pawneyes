@@ -28,6 +28,7 @@ object SquareCropper {
             for (j in 0 until 8) {
                 val crop = padded.submat(Rect(j * VisionSpec.CELL, i * VisionSpec.CELL, size, size))
                 Imgproc.resize(crop, cell, Size(px.toDouble(), px.toDouble()), 0.0, 0.0, Imgproc.INTER_AREA)
+                crop.release()  // si no, sigue reteniendo la imagen entera
                 cell.get(0, 0, buffer)  // la salida de resize siempre es continua
                 System.arraycopy(buffer, 0, out, (i * 8 + j) * px * px, buffer.size)
             }

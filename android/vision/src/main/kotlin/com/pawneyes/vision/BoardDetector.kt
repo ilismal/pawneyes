@@ -46,11 +46,11 @@ object BoardDetector {
      * con uno ya elegido se ajusta y se queda si supera MIN_SCORE. El primero es
      * exactamente el que da [detect].
      */
-    fun detectAll(image: Mat, refine: Boolean = true, maxBoards: Int = MAX_BOARDS): List<Detection> {
+    fun detectAll(image: Mat, refine: Boolean = true, maxBoards: Int = MAX_BOARDS): List<Detection> = withMats {
         val scale = WORK_SIZE.toDouble() / max(image.rows(), image.cols())
-        val small = Mat()
+        val small = keep(Mat())
         Imgproc.resize(image, small, Size(), scale, scale, Imgproc.INTER_AREA)
-        val gray = Mat()
+        val gray = keep(Mat())
         Imgproc.cvtColor(small, gray, Imgproc.COLOR_RGBA2GRAY)
 
         // Mapas para medir el patrón: gris (casillas lisas) y densidad de tinta (rayados).
@@ -58,9 +58,9 @@ object BoardDetector {
         val candidates = mutableListOf<DoubleArray>()
         val binaries = mutableListOf<Mat>()
         for (block in intArrayOf(31, 151)) {
-            val binary = binarize(gray, block)
+            val binary = keep(binarize(gray, block))
             binaries += binary
-            val ink = Mat()
+            val ink = keep(Mat())
             Imgproc.blur(binary, ink, Size(5.0, 5.0))
             features += ink
             candidates += quadsFromContours(binary)
@@ -69,11 +69,10 @@ object BoardDetector {
         var found = select(features, candidates, refine, maxBoards)
         if (found.isEmpty()) {
             // Solo si no sale ningún tablero: así lo que ya se detectaba no cambia (#2).
-            val clean = withoutLines(binaries[1], binaries[0])
+            val clean = keep(withoutLines(binaries[1], binaries[0]))
             found = select(features, quadsFromSquares(clean), refine, maxBoards)
-            clean.release()
         }
-        return found.map { (q, sc) -> Detection(DoubleArray(8) { q[it] / scale }, sc) }
+        found.map { (q, sc) -> Detection(DoubleArray(8) { q[it] / scale }, sc) }
     }
 
     /** Port de _select: los mejores candidatos que no se solapan, ya ajustados, en coordenadas de trabajo. */
@@ -103,33 +102,26 @@ object BoardDetector {
      * Dos cuadriláteros son el mismo tablero si el centro de uno cae dentro del otro o si
      * se solapan más de [MAX_OVERLAP] (un candidato a caballo entre dos diagramas).
      */
-    private fun overlaps(a: DoubleArray, b: DoubleArray): Boolean {
-        val pa = MatOfPoint2f(*points(a))
-        val pb = MatOfPoint2f(*points(b))
-        try {
-            val ca = Point((0 until 4).sumOf { a[2 * it] } / 4, (0 until 4).sumOf { a[2 * it + 1] } / 4)
-            val cb = Point((0 until 4).sumOf { b[2 * it] } / 4, (0 until 4).sumOf { b[2 * it + 1] } / 4)
-            if (Geometry.pointPolygonTest(pb, ca, false) >= 0 || Geometry.pointPolygonTest(pa, cb, false) >= 0) return true
-            val out = Mat()
-            val inter = Geometry.intersectConvexConvex(pa, pb, out).toDouble()
-            out.release()
-            val smaller = min(abs(Geometry.contourArea(pa)), abs(Geometry.contourArea(pb)))
-            return smaller > 0 && inter / smaller > MAX_OVERLAP
-        } finally {
-            pa.release()
-            pb.release()
-        }
+    private fun overlaps(a: DoubleArray, b: DoubleArray): Boolean = withMats {
+        val pa = keep(MatOfPoint2f(*points(a)))
+        val pb = keep(MatOfPoint2f(*points(b)))
+        val ca = Point((0 until 4).sumOf { a[2 * it] } / 4, (0 until 4).sumOf { a[2 * it + 1] } / 4)
+        val cb = Point((0 until 4).sumOf { b[2 * it] } / 4, (0 until 4).sumOf { b[2 * it + 1] } / 4)
+        if (Geometry.pointPolygonTest(pb, ca, false) >= 0 || Geometry.pointPolygonTest(pa, cb, false) >= 0) return true
+        val inter = Geometry.intersectConvexConvex(pa, pb, keep(Mat())).toDouble()
+        val smaller = min(abs(Geometry.contourArea(pa)), abs(Geometry.contourArea(pb)))
+        smaller > 0 && inter / smaller > MAX_OVERLAP
     }
 
     /** Endereza el cuadrilátero a size×size (como warp_board de Python). */
-    fun warp(image: Mat, quad: DoubleArray, size: Int = VisionSpec.BOARD_PX): Mat {
+    fun warp(image: Mat, quad: DoubleArray, size: Int = VisionSpec.BOARD_PX): Mat = withMats {
         val s = (size - 1).toDouble()
-        val src = MatOfPoint2f(*points(quad))
-        val dst = MatOfPoint2f(Point(0.0, 0.0), Point(s, 0.0), Point(s, s), Point(0.0, s))
-        val m = Geometry.getPerspectiveTransform(src, dst)
+        val src = keep(MatOfPoint2f(*points(quad)))
+        val dst = keep(MatOfPoint2f(Point(0.0, 0.0), Point(s, 0.0), Point(s, s), Point(0.0, s)))
+        val m = keep(Geometry.getPerspectiveTransform(src, dst))
         val out = Mat()
         Imgproc.warpPerspective(image, out, m, Size(size.toDouble(), size.toDouble()), Imgproc.INTER_AREA)
-        return out
+        out
     }
 
     // --- Utilidades geométricas -------------------------------------------------
@@ -154,24 +146,24 @@ object BoardDetector {
 
     private fun squareness(quad: DoubleArray): Double = sides(quad).let { it.min() / it.max() }
 
-    private fun approxQuad(hull: MatOfPoint): DoubleArray? {
-        val hull2f = MatOfPoint2f(*hull.toArray())
+    private fun approxQuad(hull: MatOfPoint): DoubleArray? = withMats {
+        val hull2f = keep(MatOfPoint2f(*hull.toArray()))
         val peri = Geometry.arcLength(hull2f, true)
         for (eps in doubleArrayOf(0.01, 0.02, 0.03, 0.04, 0.05)) {
-            val approx = MatOfPoint2f()
+            val approx = keep(MatOfPoint2f())
             Geometry.approxPolyDP(hull2f, approx, eps * peri, true)
             val n = approx.total().toInt()  // en Java sale como 1×N, no N×1 como en Python
             if (n == 4) return orderCorners(approx.toList())
             if (n < 4) return null
         }
-        return null
+        null
     }
 
-    private fun convexHull(contour: MatOfPoint): MatOfPoint {
-        val idx = MatOfInt()
+    private fun convexHull(contour: MatOfPoint): MatOfPoint = withMats {
+        val idx = keep(MatOfInt())
         Geometry.convexHull(contour, idx)
         val pts = contour.toArray()
-        return MatOfPoint(*idx.toArray().map { pts[it] }.toTypedArray())
+        MatOfPoint(*idx.toArray().map { pts[it] }.toTypedArray())
     }
 
     // --- Puntuación de patrón de tablero ----------------------------------------
@@ -241,15 +233,14 @@ object BoardDetector {
 
     // --- Candidatos ------------------------------------------------------------
 
-    private fun binarize(gray: Mat, block: Int): Mat {
-        val blur = Mat()
+    private fun binarize(gray: Mat, block: Int): Mat = withMats {
+        val blur = keep(Mat())
         Imgproc.GaussianBlur(gray, blur, Size(5.0, 5.0), 0.0)
         val binary = Mat()
         Imgproc.adaptiveThreshold(blur, binary, 255.0, Imgproc.ADAPTIVE_THRESH_GAUSSIAN_C,
             Imgproc.THRESH_BINARY_INV, block, 10.0)
-        Imgproc.morphologyEx(binary, binary, Imgproc.MORPH_CLOSE, Mat.ones(3, 3, CvType.CV_8U))
-        blur.release()
-        return binary
+        Imgproc.morphologyEx(binary, binary, Imgproc.MORPH_CLOSE, keep(Mat.ones(3, 3, CvType.CV_8U)))
+        binary
     }
 
     /**
@@ -257,22 +248,26 @@ object BoardDetector {
      * entre todas las casillas, el amplio une las oscuras por las esquinas en una sola malla;
      * el fino capta esas líneas (y no el gris liso de las casillas), y al restarlas se separan.
      */
-    private fun withoutLines(binary: Mat, lines: Mat): Mat {
-        val notLines = Mat()
+    private fun withoutLines(binary: Mat, lines: Mat): Mat = withMats {
+        val notLines = keep(Mat())
         Core.bitwise_not(lines, notLines)
         val out = Mat()
         Core.bitwise_and(binary, notLines, out)
-        notLines.release()
-        return out
+        out
+    }
+
+    /** Los contornos de una máscara, que hay que liberar (los guarda quien llama). */
+    private fun Mats.contours(mask: Mat, mode: Int): List<MatOfPoint> {
+        val found = mutableListOf<MatOfPoint>()
+        Imgproc.findContours(mask, found, keep(Mat()), mode, Imgproc.CHAIN_APPROX_SIMPLE)
+        return found.onEach { keep(it) }
     }
 
     /** Candidatos a partir del marco: envolvente convexa de cada contorno grande. */
-    private fun quadsFromContours(binary: Mat): List<DoubleArray> {
+    private fun quadsFromContours(binary: Mat): List<DoubleArray> = withMats {
         val imgArea = binary.rows().toDouble() * binary.cols()
-        val contours = mutableListOf<MatOfPoint>()
-        Imgproc.findContours(binary, contours, Mat(), Imgproc.RETR_LIST, Imgproc.CHAIN_APPROX_SIMPLE)
-        return contours.mapNotNull { c ->
-            val hull = convexHull(c)
+        contours(binary, Imgproc.RETR_LIST).mapNotNull { c ->
+            val hull = keep(convexHull(c))
             if (Geometry.contourArea(hull) < 0.04 * imgArea) return@mapNotNull null
             approxQuad(hull)?.takeIf { squareness(it) >= 0.6 }
         }
@@ -280,17 +275,14 @@ object BoardDetector {
 
     private class DarkSquare(val x: Double, val y: Double, val side: Double)
 
-    private fun darkSquares(binary: Mat, openK: Int): List<DarkSquare> {
-        val mask = Mat()
-        Imgproc.morphologyEx(binary, mask, Imgproc.MORPH_CLOSE, Mat.ones(9, 9, CvType.CV_8U))
-        Imgproc.morphologyEx(mask, mask, Imgproc.MORPH_OPEN, Mat.ones(openK, openK, CvType.CV_8U))
-        val contours = mutableListOf<MatOfPoint>()
-        Imgproc.findContours(mask, contours, Mat(), Imgproc.RETR_EXTERNAL, Imgproc.CHAIN_APPROX_SIMPLE)
-        mask.release()
+    private fun darkSquares(binary: Mat, openK: Int): List<DarkSquare> = withMats {
+        val mask = keep(Mat())
+        Imgproc.morphologyEx(binary, mask, Imgproc.MORPH_CLOSE, keep(Mat.ones(9, 9, CvType.CV_8U)))
+        Imgproc.morphologyEx(mask, mask, Imgproc.MORPH_OPEN, keep(Mat.ones(openK, openK, CvType.CV_8U)))
         val maxSide = max(binary.rows(), binary.cols()) / 6.0
-        return contours.mapNotNull { c ->
+        contours(mask, Imgproc.RETR_EXTERNAL).mapNotNull { c ->
             val area = Geometry.contourArea(c)
-            val rect = Geometry.minAreaRect(MatOfPoint2f(*c.toArray()))
+            val rect = Geometry.minAreaRect(keep(MatOfPoint2f(*c.toArray())))
             val rw = rect.size.width
             val rh = rect.size.height
             if (rw < 8 || rh < 8 || max(rw, rh) > maxSide) return@mapNotNull null
@@ -344,7 +336,7 @@ object BoardDetector {
     }
 
     /** Asigna coordenadas de rejilla a las casillas y ajusta una homografía. */
-    private fun quadsFromLattice(squares: List<DarkSquare>, cluster: List<Int>, adj: List<List<Int>>): List<DoubleArray> {
+    private fun quadsFromLattice(squares: List<DarkSquare>, cluster: List<Int>, adj: List<List<Int>>): List<DoubleArray> = withMats {
         if (cluster.size < 10) return emptyList()
         // Desplazamientos entre vecinas plegados al semiplano (v y −v cuentan igual).
         val offsets = mutableListOf<DoubleArray>()
@@ -391,11 +383,11 @@ object BoardDetector {
 
         // Rejilla de casillas: u = m + n, v = m − n.
         val uv = keys.map { coords.getValue(it).let { (m, n) -> doubleArrayOf((m + n).toDouble(), (m - n).toDouble()) } }
-        val src = MatOfPoint2f(*uv.map { Point(it[0] + 0.5, it[1] + 0.5) }.toTypedArray())
-        val dst = MatOfPoint2f(*keys.map { Point(squares[it].x, squares[it].y) }.toTypedArray())
+        val src = keep(MatOfPoint2f(*uv.map { Point(it[0] + 0.5, it[1] + 0.5) }.toTypedArray()))
+        val dst = keep(MatOfPoint2f(*keys.map { Point(squares[it].x, squares[it].y) }.toTypedArray()))
         val threshold = 0.25 * keys.map { squares[it].side }.average()
-        val inliers = Mat()
-        val h = Geometry.findHomography(src, dst, Geometry.RANSAC, threshold, inliers)
+        val inliers = keep(Mat())
+        val h = keep(Geometry.findHomography(src, dst, Geometry.RANSAC, threshold, inliers))
         if (h.empty()) return emptyList()
         val mask = ByteArray(keys.size)
         inliers.get(0, 0, mask)
@@ -410,12 +402,12 @@ object BoardDetector {
         for (du in -1..(8 - span[0] + 1)) for (dv in -1..(8 - span[1] + 1)) {
             val u0 = (lo[0] - du).toDouble()
             val v0 = (lo[1] - dv).toDouble()
-            val corners = MatOfPoint2f(Point(u0, v0), Point(u0 + 8, v0), Point(u0 + 8, v0 + 8), Point(u0, v0 + 8))
-            val out = MatOfPoint2f()
+            val corners = keep(MatOfPoint2f(Point(u0, v0), Point(u0 + 8, v0), Point(u0 + 8, v0 + 8), Point(u0, v0 + 8)))
+            val out = keep(MatOfPoint2f())
             Core.perspectiveTransform(corners, out, h)
             quads += orderCorners(out.toList())
         }
-        return quads
+        quads
     }
 
     private fun quadsFromSquares(binary: Mat): List<DoubleArray> = intArrayOf(5, 9, 15, 25).flatMap { k ->

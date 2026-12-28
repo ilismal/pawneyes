@@ -52,30 +52,21 @@ class Scanner(private val classifier: SquareClassifier, private val text: TextRe
     private var closed = false
 
     /** `null` si no se encuentra ningún tablero en la foto. */
-    fun scan(photo: Bitmap): ScanResult? {
-        val rgba = Mat()
-        Utils.bitmapToMat(photo, rgba)
-        return scan(rgba).also { rgba.release() }
-    }
+    fun scan(photo: Bitmap): ScanResult? = withMat(photo) { scan(it) }
 
     /** `rgba`: foto RGBA (CV_8UC4) de cualquier tamaño. El mejor tablero, o null si no hay. */
-    fun scan(rgba: Mat): ScanResult? {
-        val photo = resizeToWorkSize(rgba)
-        val detection = BoardDetector.detect(photo)
-        val result = detection?.let { read(rgba, photo, it) }
-        photo.release()
-        return result
+    fun scan(rgba: Mat): ScanResult? = withMats {
+        val photo = keep(resizeToWorkSize(rgba))
+        BoardDetector.detect(photo)?.let { read(rgba, photo, it) }
     }
 
     /**
      * Todos los diagramas de la foto (#10), en orden de lectura: de arriba abajo y, a la
      * misma altura, de izquierda a derecha. Vacía si no hay ninguno.
      */
-    fun scanAll(rgba: Mat): List<ScanResult> {
-        val photo = resizeToWorkSize(rgba)
-        val results = readingOrder(BoardDetector.detectAll(photo)).map { read(rgba, photo, it) }
-        photo.release()
-        return results
+    fun scanAll(rgba: Mat): List<ScanResult> = withMats {
+        val photo = keep(resizeToWorkSize(rgba))
+        readingOrder(BoardDetector.detectAll(photo)).map { read(rgba, photo, it) }
     }
 
     fun scanAll(photo: Bitmap): List<ScanResult> = withMat(photo) { scanAll(it) }
@@ -85,8 +76,7 @@ class Scanner(private val classifier: SquareClassifier, private val text: TextRe
      * esquinas están en la escala de trabajo; se leen después con [read].
      */
     fun detectAll(photo: Bitmap): List<BoardDetector.Detection> = withMat(photo) { rgba ->
-        val work = resizeToWorkSize(rgba)
-        readingOrder(BoardDetector.detectAll(work)).also { work.release() }
+        readingOrder(BoardDetector.detectAll(keep(resizeToWorkSize(rgba))))
     }
 
     /**
@@ -94,28 +84,21 @@ class Scanner(private val classifier: SquareClassifier, private val text: TextRe
      * marcha; si el escáner ya se ha cerrado, lanza [CancellationException].
      */
     fun read(photo: Bitmap, detection: BoardDetector.Detection): ScanResult = withMat(photo) { rgba ->
-        val work = resizeToWorkSize(rgba)
-        read(rgba, work, detection).also { work.release() }
+        read(rgba, keep(resizeToWorkSize(rgba)), detection)
     }
 
     /** Miniatura de un tablero sin leerlo (enderezado, aún sin girar). */
     fun thumbnail(photo: Bitmap, detection: BoardDetector.Detection, size: Int = 256): Bitmap = withMat(photo) { rgba ->
-        val work = resizeToWorkSize(rgba)
-        val board = BoardDetector.warp(work, detection.quad, size)
+        val board = keep(BoardDetector.warp(keep(resizeToWorkSize(rgba)), detection.quad, size))
         val bitmap = Bitmap.createBitmap(board.cols(), board.rows(), Bitmap.Config.ARGB_8888)
         Utils.matToBitmap(board, bitmap)
-        listOf(work, board).forEach { it.release() }
         bitmap
     }
 
-    private fun <T> withMat(photo: Bitmap, block: (Mat) -> T): T {
-        val rgba = Mat()
+    private inline fun <T> withMat(photo: Bitmap, block: Mats.(Mat) -> T): T = withMats {
+        val rgba = keep(Mat())
         Utils.bitmapToMat(photo, rgba)
-        return try {
-            block(rgba)
-        } finally {
-            rgba.release()
-        }
+        block(rgba)
     }
 
     private fun read(rgba: Mat, photo: Mat, detection: BoardDetector.Detection): ScanResult = synchronized(lock) {
@@ -123,22 +106,21 @@ class Scanner(private val classifier: SquareClassifier, private val text: TextRe
         readLocked(rgba, photo, detection)
     }
 
-    private fun readLocked(rgba: Mat, photo: Mat, detection: BoardDetector.Detection): ScanResult {
-        val color = BoardDetector.warp(photo, detection.quad)
-        val board = Mat()
+    private fun readLocked(rgba: Mat, photo: Mat, detection: BoardDetector.Detection): ScanResult = withMats {
+        val color = keep(BoardDetector.warp(photo, detection.quad))
+        val board = keep(Mat())
         Imgproc.cvtColor(color, board, Imgproc.COLOR_RGBA2GRAY)
         val reading = BoardReader.read(SquareCropper.crop(board), classifier::logits)
-        val upright = SquareCropper.rotate(board, reading.rotation)
+        val upright = keep(SquareCropper.rotate(board, reading.rotation))
         val bitmap = Bitmap.createBitmap(upright.cols(), upright.rows(), Bitmap.Config.ARGB_8888)
         Utils.matToBitmap(upright, bitmap)
-        listOf(color, board, upright).forEach { it.release() }
         val context = text?.let { reader ->
             // El texto se lee en la foto original: con la reducida se pierden letras.
             val f = VisionSpec.PHOTO_PX.toDouble() / max(rgba.rows(), rgba.cols())
-            val gray = Mat()
+            val gray = keep(Mat())
             Imgproc.cvtColor(rgba, gray, Imgproc.COLOR_RGBA2GRAY)
             val quad = DoubleArray(8) { detection.quad[it] / f }
-            reader.read(gray, quad, reading.rotation, reading.labels).also { gray.release() }
+            reader.read(gray, quad, reading.rotation, reading.labels)
         }
         if (context?.flipped == true) {
             // Impreso desde las negras: la casilla impresa i es la 63 - i.
@@ -146,7 +128,7 @@ class Scanner(private val classifier: SquareClassifier, private val text: TextRe
             val doubtful = reading.doubtful.mapTo(mutableSetOf()) { 63 - it }
             return ScanResult(position, doubtful, bitmap, reading, detection, context)
         }
-        return ScanResult(reading.position(), reading.doubtful, bitmap, reading, detection, context)
+        ScanResult(reading.position(), reading.doubtful, bitmap, reading, detection, context)
     }
 
     /** Espera a que termine la lectura en marcha, si la hay. */

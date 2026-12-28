@@ -71,7 +71,9 @@ object PageText {
             val oy = origin.y.toInt()
             val x0 = maxOf(0, ox - pad)
             val y0 = maxOf(0, oy - pad)
-            bw.submat(Rect(x0, y0, ox + 8 * s + pad - x0, oy + 8 * s + pad - y0)).setTo(Scalar(255.0))
+            val board = bw.submat(Rect(x0, y0, ox + 8 * s + pad - x0, oy + 8 * s + pad - y0))
+            board.setTo(Scalar(255.0))
+            board.release()  // si no, sigue reteniendo la página entera
         }
         return bw
     }
